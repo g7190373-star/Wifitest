@@ -26,14 +26,14 @@ jobs:
           "$MANAGER" --sdk_root="$SDK" 'platforms;android-35' 'build-tools;35.0.0'
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
-      - name: Aplicar versão 0.7.1
+      - name: Aplicar versão 0.7.2
         run: |
           f=$(find projeto -name MainActivity.java | head -n 1)
           test -n "$f"
-          cp v7_1/MainActivity.java "$f"
+          cp v7_2/MainActivity.java "$f"
           g=$(find projeto -path '*/app/build.gradle' | head -n 1)
           test -n "$g"
-          sed -i "s/versionCode 1; versionName '0.1'/versionCode 13; versionName '0.7.1'/" "$g"
+          sed -i "s/versionCode 1; versionName '0.1'/versionCode 14; versionName '0.7.2'/" "$g"
       - name: Compilar
         run: |
           f=$(find projeto -name settings.gradle -o -name settings.gradle.kts | head -n 1)
@@ -42,6 +42,6 @@ jobs:
           gradle assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: WiFi-Config-v0.7.1
+          name: WiFi-Config-v0.7.2
           path: projeto/**/build/outputs/apk/debug/*.apk
           if-no-files-found: error
