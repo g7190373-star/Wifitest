@@ -33,7 +33,7 @@ jobs:
           cp v110/MainActivity.java "$f"
           grep -Fq "prepareWanVlan(0" "$f"
           grep -Fq "vlanReady()&&usable(a)" "$f"
-          grep -Fq "vid.value==='"+"15"+"'" "$f"
+          grep -Fq "vid.value==='15'" "$f"
           g=$(find projeto -path '*/app/build.gradle' | head -n 1)
           test -n "$g"
           sed -i "s/versionCode 1; versionName '0.1'/versionCode 34; versionName '1.10'/" "$g"
