@@ -26,14 +26,14 @@ jobs:
           "$MANAGER" --sdk_root="$SDK" 'platforms;android-35' 'build-tools;35.0.0'
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
-      - name: Aplicar versão 0.9.3
+      - name: Aplicar versão 1.0
         run: |
           f=$(find projeto -name MainActivity.java | head -n 1)
           test -n "$f"
-          cp v9_3/MainActivity.java "$f"
+          cp v10/MainActivity.java "$f"
           g=$(find projeto -path '*/app/build.gradle' | head -n 1)
           test -n "$g"
-          sed -i "s/versionCode 1; versionName '0.1'/versionCode 22; versionName '0.9.3'/" "$g"
+          sed -i "s/versionCode 1; versionName '0.1'/versionCode 23; versionName '1.0'/" "$g"
       - name: Permissões de reconexão Wi-Fi
         run: |
           python3 - <<'PY'
@@ -53,6 +53,22 @@ jobs:
               for k,v in attrs.items(): node.set(key(k),v)
           tree.write(p,encoding='utf-8',xml_declaration=True)
           PY
+      - name: Identidade visual
+        run: |
+          python3 - <<'PY'
+          import pathlib,base64,xml.etree.ElementTree as ET
+          p=next(pathlib.Path('projeto').glob('**/app/src/main/AndroidManifest.xml'))
+          dest=p.parent/'res'/'drawable-nodpi'
+          dest.mkdir(parents=True,exist_ok=True)
+          (dest/'ont_photo.jpg').write_bytes(base64.b64decode(pathlib.Path('v10/ont.b64').read_text()))
+          ns='http://schemas.android.com/apk/res/android'
+          ET.register_namespace('android',ns)
+          tree=ET.parse(p)
+          app=tree.getroot().find('application')
+          app.set('{'+ns+'}icon','@drawable/ont_photo')
+          app.set('{'+ns+'}roundIcon','@drawable/ont_photo')
+          tree.write(p,encoding='utf-8',xml_declaration=True)
+          PY
       - name: Compilar
         run: |
           f=$(find projeto -name settings.gradle -o -name settings.gradle.kts | head -n 1)
@@ -61,6 +77,6 @@ jobs:
           gradle assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: WiFi-Config-v0.9.3
+          name: WiFi-Config-v1.0
           path: projeto/**/build/outputs/apk/debug/*.apk
           if-no-files-found: error
