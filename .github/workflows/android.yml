@@ -26,14 +26,14 @@ jobs:
           "$MANAGER" --sdk_root="$SDK" 'platforms;android-35' 'build-tools;35.0.0'
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
-      - name: Aplicar versão 0.8
+      - name: Aplicar versão 0.9
         run: |
           f=$(find projeto -name MainActivity.java | head -n 1)
           test -n "$f"
-          cp v8/MainActivity.java "$f"
+          cp v9/MainActivity.java "$f"
           g=$(find projeto -path '*/app/build.gradle' | head -n 1)
           test -n "$g"
-          sed -i "s/versionCode 1; versionName '0.1'/versionCode 18; versionName '0.8'/" "$g"
+          sed -i "s/versionCode 1; versionName '0.1'/versionCode 19; versionName '0.9'/" "$g"
       - name: Permissões de reconexão Wi-Fi
         run: |
           python3 - <<'PY'
@@ -61,6 +61,6 @@ jobs:
           gradle assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: WiFi-Config-v0.8
+          name: WiFi-Config-v0.9
           path: projeto/**/build/outputs/apk/debug/*.apk
           if-no-files-found: error
