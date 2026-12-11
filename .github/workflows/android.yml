@@ -26,14 +26,33 @@ jobs:
           "$MANAGER" --sdk_root="$SDK" 'platforms;android-35' 'build-tools;35.0.0'
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
-      - name: Aplicar versão 0.7.5
+      - name: Aplicar versão 0.8
         run: |
           f=$(find projeto -name MainActivity.java | head -n 1)
           test -n "$f"
-          cp v7_5/MainActivity.java "$f"
+          cp v8/MainActivity.java "$f"
           g=$(find projeto -path '*/app/build.gradle' | head -n 1)
           test -n "$g"
-          sed -i "s/versionCode 1; versionName '0.1'/versionCode 17; versionName '0.7.5'/" "$g"
+          sed -i "s/versionCode 1; versionName '0.1'/versionCode 18; versionName '0.8'/" "$g"
+      - name: Permissões de reconexão Wi-Fi
+        run: |
+          python3 - <<'PY'
+          import pathlib, xml.etree.ElementTree as ET
+          p=next(pathlib.Path('projeto').glob('**/app/src/main/AndroidManifest.xml'))
+          ns='http://schemas.android.com/apk/res/android'
+          ET.register_namespace('android',ns)
+          tree=ET.parse(p)
+          root=tree.getroot()
+          def key(s): return '{'+ns+'}'+s
+          for name,attrs in [('ACCESS_WIFI_STATE',{}),('CHANGE_WIFI_STATE',{}),('ACCESS_NETWORK_STATE',{}),('CHANGE_NETWORK_STATE',{}),('ACCESS_COARSE_LOCATION',{}),('ACCESS_FINE_LOCATION',{}),('NEARBY_WIFI_DEVICES',{'usesPermissionFlags':'neverForLocation'})]:
+              full='android.permission.'+name
+              node=next((e for e in root.findall('uses-permission') if e.get(key('name'))==full),None)
+              if node is None:
+                  node=ET.Element('uses-permission',{key('name'):full})
+                  root.insert(0,node)
+              for k,v in attrs.items(): node.set(key(k),v)
+          tree.write(p,encoding='utf-8',xml_declaration=True)
+          PY
       - name: Compilar
         run: |
           f=$(find projeto -name settings.gradle -o -name settings.gradle.kts | head -n 1)
@@ -42,6 +61,6 @@ jobs:
           gradle assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: WiFi-Config-v0.7.5
+          name: WiFi-Config-v0.8
           path: projeto/**/build/outputs/apk/debug/*.apk
           if-no-files-found: error
