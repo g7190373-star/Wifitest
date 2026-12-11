@@ -26,14 +26,14 @@ jobs:
           "$MANAGER" --sdk_root="$SDK" 'platforms;android-35' 'build-tools;35.0.0'
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
-      - name: Aplicar versão 1.5
+      - name: Aplicar versão 1.6
         run: |
           f=$(find projeto -name MainActivity.java | head -n 1)
           test -n "$f"
-          cp v15/MainActivity.java "$f"
+          cp v16/MainActivity.java "$f"
           g=$(find projeto -path '*/app/build.gradle' | head -n 1)
           test -n "$g"
-          sed -i "s/versionCode 1; versionName '0.1'/versionCode 29; versionName '1.5'/" "$g"
+          sed -i "s/versionCode 1; versionName '0.1'/versionCode 30; versionName '1.6'/" "$g"
       - name: Permissões de reconexão Wi-Fi
         run: |
           python3 - <<'PY'
@@ -62,6 +62,10 @@ jobs:
           dest.mkdir(parents=True,exist_ok=True)
           (dest/'ont_photo.png').write_bytes(base64.b64decode(pathlib.Path('v10_1/ont.b64').read_text()))
           (dest/'wifi_icon.xml').write_text(pathlib.Path('v10_1/wifi_icon.xml').read_text())
+          assets=p.parent/'assets'
+          assets.mkdir(parents=True,exist_ok=True)
+          (assets/'ui.html').write_text(pathlib.Path('v16/ui.html').read_text())
+          (assets/'ont.png').write_bytes((dest/'ont_photo.png').read_bytes())
           ns='http://schemas.android.com/apk/res/android'
           ET.register_namespace('android',ns)
           tree=ET.parse(p)
@@ -78,6 +82,6 @@ jobs:
           gradle assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: WiFi-Config-v1.5
+          name: WiFi-Config-v1.6
           path: projeto/**/build/outputs/apk/debug/*.apk
           if-no-files-found: error
