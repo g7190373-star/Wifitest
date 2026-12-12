@@ -1,0 +1,118 @@
+name: Gerar Wi-Fi Config Teste
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["v111/**", ".github/workflows/test-config.yml"]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -o Wifitest-pronto-GitHub.zip -d projeto
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Preparar Android SDK
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          MANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$MANAGER"
+          "$MANAGER" --sdk_root="$SDK" 'platforms;android-35' 'build-tools;35.0.0'
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+      - name: Aplicar versão 1.11
+        run: |
+          f=$(find projeto -name MainActivity.java | head -n 1)
+          test -n "$f"
+          cp v111/MainActivity.java "$f"
+          grep -Fq "prepareWanVlan(0" "$f"
+          grep -Fq "vlanReady()&&usable(a)" "$f"
+          grep -Fq "vid.value==='15'" "$f"
+          g=$(find projeto -path '*/app/build.gradle' | head -n 1)
+          test -n "$g"
+          sed -i "s/versionCode 1; versionName '0.1'/versionCode 35; versionName '1.11'/" "$g"
+      - name: Permissões de reconexão Wi-Fi
+        run: |
+          python3 - <<'PY'
+          import pathlib, xml.etree.ElementTree as ET
+          p=next(pathlib.Path('projeto').glob('**/app/src/main/AndroidManifest.xml'))
+          ns='http://schemas.android.com/apk/res/android'
+          ET.register_namespace('android',ns)
+          tree=ET.parse(p)
+          root=tree.getroot()
+          def key(s): return '{'+ns+'}'+s
+          for name,attrs in [('ACCESS_WIFI_STATE',{}),('CHANGE_WIFI_STATE',{}),('ACCESS_NETWORK_STATE',{}),('CHANGE_NETWORK_STATE',{}),('ACCESS_COARSE_LOCATION',{}),('ACCESS_FINE_LOCATION',{}),('NEARBY_WIFI_DEVICES',{'usesPermissionFlags':'neverForLocation'})]:
+              full='android.permission.'+name
+              node=next((e for e in root.findall('uses-permission') if e.get(key('name'))==full),None)
+              if node is None:
+                  node=ET.Element('uses-permission',{key('name'):full})
+                  root.insert(0,node)
+              for k,v in attrs.items(): node.set(key(k),v)
+          tree.write(p,encoding='utf-8',xml_declaration=True)
+          PY
+      - name: Identidade visual
+        run: |
+          python3 - <<'PY'
+          import pathlib,base64,xml.etree.ElementTree as ET
+          p=next(pathlib.Path('projeto').glob('**/app/src/main/AndroidManifest.xml'))
+          dest=p.parent/'res'/'drawable-nodpi'
+          dest.mkdir(parents=True,exist_ok=True)
+          (dest/'ont_photo.png').write_bytes(base64.b64decode(pathlib.Path('v10_1/ont.b64').read_text()))
+          (dest/'wifi_icon.xml').write_text(pathlib.Path('v10_1/wifi_icon.xml').read_text())
+          assets=p.parent/'assets'
+          assets.mkdir(parents=True,exist_ok=True)
+          (assets/'ui.html').write_text(pathlib.Path('v111/ui.html').read_text())
+          (assets/'ont.png').write_bytes((dest/'ont_photo.png').read_bytes())
+          ns='http://schemas.android.com/apk/res/android'
+          ET.register_namespace('android',ns)
+          tree=ET.parse(p)
+          app=tree.getroot().find('application')
+          app.set('{'+ns+'}icon','@drawable/wifi_icon')
+          app.set('{'+ns+'}roundIcon','@drawable/wifi_icon')
+          tree.write(p,encoding='utf-8',xml_declaration=True)
+          PY
+      - name: Preparar imagem oficial da ONT
+        run: |
+          curl --fail --location --retry 3 --max-time 60 'https://static.tp-link.com/upload/image-line/XX530v_US1_2.0_overview_2-_normal_20250606141252s.jpg' -o /tmp/ont-source.jpg
+          python3 -m pip install --quiet pillow
+          python3 - <<'PY'
+          from PIL import Image
+          import pathlib
+          p=next(pathlib.Path('projeto').glob('**/app/src/main/AndroidManifest.xml'))
+          im=Image.open('/tmp/ont-source.jpg').convert('RGBA')
+          assert min(im.size)>=500, im.size
+          # Remove the light studio background; preserve dark device and antialiased edges.
+          data=[]
+          for r,g,b,a in im.getdata():
+              lo=min(r,g,b)
+              alpha=255 if lo<=145 else 0 if lo>=241 else round(255*(241-lo)/96)
+              if 0<alpha<255:
+                  rgb=tuple(max(0,min(255,round((v-255*(1-alpha/255))/(alpha/255)))) for v in (r,g,b))
+              else: rgb=(r,g,b)
+              data.append((*rgb,alpha))
+          im.putdata(data)
+          bbox=im.getchannel('A').point(lambda v:255 if v>48 else 0).getbbox()
+          assert bbox is not None
+          l,t,r,b=bbox
+          im=im.crop((max(0,l-8),max(0,t-8),min(im.width,r+8),min(im.height,b+8)))
+          im.save(p.parent/'assets'/'ont.png',optimize=True)
+          print('ONT image:',im.size)
+          PY
+      - name: Compilar
+        run: |
+          f=$(find projeto -name settings.gradle -o -name settings.gradle.kts | head -n 1)
+          test -n "$f"
+          cd "$(dirname "$f")"
+          gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WiFi-Config-v1.11-Teste
+          path: projeto/**/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
