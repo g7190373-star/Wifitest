@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["v113/**", ".github/workflows/test-config.yml"]
+    paths: ["v114/**", ".github/workflows/test-config.yml"]
 permissions:
   contents: read
 jobs:
@@ -27,17 +27,17 @@ jobs:
           "$MANAGER" --sdk_root="$SDK" 'platforms;android-35' 'build-tools;35.0.0'
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
-      - name: Aplicar versão 1.13
+      - name: Aplicar versão 1.14
         run: |
           f=$(find projeto -name MainActivity.java | head -n 1)
           test -n "$f"
-          cp v113/MainActivity.java "$f"
+          cp v114/MainActivity.java "$f"
           grep -Fq "prepareWanVlan(0" "$f"
           grep -Fq "vlanReady()&&usable(a)" "$f"
           grep -Fq "vid.value==='15'" "$f"
           g=$(find projeto -path '*/app/build.gradle' | head -n 1)
           test -n "$g"
-          sed -i "s/versionCode 1; versionName '0.1'/versionCode 37; versionName '1.13'/" "$g"
+          sed -i "s/versionCode 1; versionName '0.1'/versionCode 38; versionName '1.14'/" "$g"
       - name: Permissões de reconexão Wi-Fi
         run: |
           python3 - <<'PY'
@@ -68,7 +68,7 @@ jobs:
           (dest/'wifi_icon.xml').write_text(pathlib.Path('v10_1/wifi_icon.xml').read_text())
           assets=p.parent/'assets'
           assets.mkdir(parents=True,exist_ok=True)
-          (assets/'ui.html').write_text(pathlib.Path('v113/ui.html').read_text())
+          (assets/'ui.html').write_text(pathlib.Path('v114/ui.html').read_text())
           (assets/'ont.png').write_bytes((dest/'ont_photo.png').read_bytes())
           ns='http://schemas.android.com/apk/res/android'
           ET.register_namespace('android',ns)
@@ -143,6 +143,6 @@ jobs:
           gradle assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: WiFi-Config-v1.13-Teste
+          name: WiFi-Config-v1.14-Teste
           path: projeto/**/build/outputs/apk/debug/*.apk
           if-no-files-found: error
