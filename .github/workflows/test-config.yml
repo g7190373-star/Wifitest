@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["v112/**", ".github/workflows/test-config.yml"]
+    paths: ["v113/**", ".github/workflows/test-config.yml"]
 permissions:
   contents: read
 jobs:
@@ -27,17 +27,17 @@ jobs:
           "$MANAGER" --sdk_root="$SDK" 'platforms;android-35' 'build-tools;35.0.0'
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
-      - name: Aplicar versão 1.12
+      - name: Aplicar versão 1.13
         run: |
           f=$(find projeto -name MainActivity.java | head -n 1)
           test -n "$f"
-          cp v112/MainActivity.java "$f"
+          cp v113/MainActivity.java "$f"
           grep -Fq "prepareWanVlan(0" "$f"
           grep -Fq "vlanReady()&&usable(a)" "$f"
           grep -Fq "vid.value==='15'" "$f"
           g=$(find projeto -path '*/app/build.gradle' | head -n 1)
           test -n "$g"
-          sed -i "s/versionCode 1; versionName '0.1'/versionCode 36; versionName '1.12'/" "$g"
+          sed -i "s/versionCode 1; versionName '0.1'/versionCode 37; versionName '1.13'/" "$g"
       - name: Permissões de reconexão Wi-Fi
         run: |
           python3 - <<'PY'
@@ -68,7 +68,7 @@ jobs:
           (dest/'wifi_icon.xml').write_text(pathlib.Path('v10_1/wifi_icon.xml').read_text())
           assets=p.parent/'assets'
           assets.mkdir(parents=True,exist_ok=True)
-          (assets/'ui.html').write_text(pathlib.Path('v112/ui.html').read_text())
+          (assets/'ui.html').write_text(pathlib.Path('v113/ui.html').read_text())
           (assets/'ont.png').write_bytes((dest/'ont_photo.png').read_bytes())
           ns='http://schemas.android.com/apk/res/android'
           ET.register_namespace('android',ns)
@@ -116,8 +116,23 @@ jobs:
           diff=ImageChops.difference(im,Image.new('RGB',im.size,'white')).convert('L')
           bbox=diff.point(lambda v:255 if v>12 else 0).getbbox()
           assert bbox
+          # Remove only the exterior white background, preserving the white housing.
+          from PIL import ImageDraw
+          mask=Image.new('L',im.size,0)
+          px=im.load(); m=mask.load(); W,H=im.size
+          from collections import deque
+          todo=deque([(x,0) for x in range(W)]+[(x,H-1) for x in range(W)]+[(0,y) for y in range(H)]+[(W-1,y) for y in range(H)])
+          while todo:
+              x,y=todo.popleft()
+              if x<0 or y<0 or x>=W or y>=H or m[x,y]: continue
+              r,g,b=px[x,y]
+              if min(r,g,b)<248: continue
+              m[x,y]=255
+              todo.extend(((x-1,y),(x+1,y),(x,y-1),(x,y+1)))
+          im=im.convert('RGBA')
+          im.putalpha(ImageChops.invert(mask))
           im=im.crop(bbox)
-          # Keep white device intact on a soft light studio background.
+          im.thumbnail((420,420))
           im.save(p.parent/'assets'/'xc.png',optimize=True)
           PY
       - name: Compilar
@@ -128,6 +143,6 @@ jobs:
           gradle assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: WiFi-Config-v1.12-Teste
+          name: WiFi-Config-v1.13-Teste
           path: projeto/**/build/outputs/apk/debug/*.apk
           if-no-files-found: error
