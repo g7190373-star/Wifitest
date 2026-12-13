@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['v201/*.png']
+    paths: ['v201/**', '.github/workflows/wifi-v201.yml']
 permissions:
   contents: read
 jobs:
@@ -85,6 +85,18 @@ jobs:
       - name: Aplicar imagens finais sem recorte
         run: |
           python3 -m pip install --quiet pillow
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          root=Path('v201')
+          archive=root/'WiFi-Config-2.0.1-imagens.zip'
+          if archive.exists():
+              with ZipFile(archive) as z:
+                  for name in ('ont.png','xc.png','logo.png'):
+                      matches=[n for n in z.namelist() if Path(n).name==name and not n.endswith('/')]
+                      assert len(matches)==1, f'Arquivo ausente ou duplicado: {name}'
+                      (root/name).write_bytes(z.read(matches[0]))
+          PY
           python3 - <<'PY'
           import pathlib, base64, re
           from PIL import Image
