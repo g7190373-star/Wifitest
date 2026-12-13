@@ -67,6 +67,6 @@ jobs:
           gradle assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: Diagnostico-Salvamento-XC220
+          name: Diagnostico-Wireless-XC220-v2
           path: projeto/**/build/outputs/apk/debug/*.apk
           if-no-files-found: error
