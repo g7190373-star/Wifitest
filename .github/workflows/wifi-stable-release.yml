@@ -1,9 +1,9 @@
-name: Gerar Wi-Fi Config 2.0.41 - Assinatura permanente
+name: Gerar Wi-Fi Config 2.0.42 - Assinatura permanente
 on:
   workflow_dispatch:
   push:
-    branches: [wifi-v241-signing]
-    paths: ['v241/**', '.github/workflows/wifi-stable-release.yml']
+    branches: [wifi-v242-update]
+    paths: ['v242/**', '.github/workflows/wifi-stable-release.yml']
 permissions:
   contents: read
 jobs:
@@ -41,11 +41,12 @@ jobs:
           node v240/tests/test_ui.js v240
           python3 v240/tests/test_back.py v240
           python3 v240/tests/test_history_patch.py
-      - name: Aplicar alterações da versão 2.0.41
+      - name: Aplicar alterações da versão 2.0.42
         run: |
           cp v240/*.java v240/*.html v239/
-          sed -i 's/V2.0.40/V2.0.41/g' v239/EquipmentActivity.java
-      - name: Aplicar versão 2.0.41
+          cp v242/*.java v239/
+          sed -i 's/V2.0.40/V2.0.42/g;s/V2.0.41/V2.0.42/g' v239/EquipmentActivity.java
+      - name: Aplicar versão 2.0.42
         run: |
           f=$(find projeto -name MainActivity.java | head -n 1)
           test -n "$f"
@@ -58,6 +59,7 @@ jobs:
           cp v239/AppVisuals.java "$(dirname "$f")/AppVisuals.java"
           cp v239/HuaweiActivity.java "$(dirname "$f")/HuaweiActivity.java"
           cp v239/InstallationHistory.java "$(dirname "$f")/InstallationHistory.java"
+          cp v239/UpdateManager.java "$(dirname "$f")/UpdateManager.java"
           python3 - "$(dirname "$f")/HuaweiActivity.java" <<'PY'
           import pathlib, sys
           p = pathlib.Path(sys.argv[1])
@@ -90,7 +92,7 @@ jobs:
           grep -Fq "vid.value==='15'" "$f"
           g=$(find projeto -path '*/app/build.gradle' | head -n 1)
           test -n "$g"
-          sed -i "s/versionCode 1; versionName '0.1'/versionCode 91; versionName '2.0.41'/" "$g"
+          sed -i "s/versionCode 1; versionName '0.1'/versionCode 92; versionName '2.0.42'/" "$g"
       - name: Identificador permanente do aplicativo
         run: |
           python3 - <<'PYCODE'
@@ -112,7 +114,7 @@ jobs:
           tree=ET.parse(p)
           root=tree.getroot()
           def key(s): return '{'+ns+'}'+s
-          for name,attrs in [('ACCESS_WIFI_STATE',{}),('CHANGE_WIFI_STATE',{}),('ACCESS_NETWORK_STATE',{}),('CHANGE_NETWORK_STATE',{}),('ACCESS_COARSE_LOCATION',{}),('ACCESS_FINE_LOCATION',{}),('NEARBY_WIFI_DEVICES',{'usesPermissionFlags':'neverForLocation'})]:
+          for name,attrs in [('INTERNET',{}),('ACCESS_WIFI_STATE',{}),('CHANGE_WIFI_STATE',{}),('ACCESS_NETWORK_STATE',{}),('CHANGE_NETWORK_STATE',{}),('ACCESS_COARSE_LOCATION',{}),('ACCESS_FINE_LOCATION',{}),('NEARBY_WIFI_DEVICES',{'usesPermissionFlags':'neverForLocation'}),('REQUEST_INSTALL_PACKAGES',{})]:
               full='android.permission.'+name
               node=next((e for e in root.findall('uses-permission') if e.get(key('name'))==full),None)
               if node is None:
@@ -140,6 +142,7 @@ jobs:
           tree=ET.parse(p)
           app=tree.getroot().find('application')
           app.set('{'+ns+'}label','Wi-Fi Config Oficial')
+          ET.SubElement(app,'receiver',{'{'+ns+'}name':'br.com.wificonfig.UpdateManager$InstallReceiver','{'+ns+'}exported':'false'})
           key=lambda s:'{'+ns+'}'+s
           main=next(a for a in app.findall('activity') if a.get(key('name'),'').split('.')[-1]=='MainActivity')
           picker=ET.SubElement(app,'activity',{key('name'):'.EquipmentActivity',key('exported'):'true'})
@@ -194,14 +197,14 @@ jobs:
           html,n=re.subn(r'<div class="brand"><svg.*?</svg></div>',lambda m:'<div class="brand"><img src="data:image/png;base64,'+logo+'" alt="Wi-Fi Config"></div>',html,count=1,flags=re.S)
           assert n==1
           html=html.replace('</style>','.head .brand{padding:0;background:none;border:0;box-shadow:none;overflow:hidden}.head .brand img{display:block;width:100%;height:100%;object-fit:contain}.device img,.modelpick img{filter:none}</style>',1)
-          html=html.replace('V2.0.3</span>','V2.0.41</span>').replace('V2.0</span>','V2.0.41</span>')
+          html=html.replace('V2.0.3</span>','V2.0.42</span>').replace('V2.0</span>','V2.0.42</span>')
           (assets/'ui.html').write_text(html)
           hw=pathlib.Path('v239/huawei-ui.html').read_text()
           hw=hw.replace("img-src 'self';","img-src 'self' data:;")
           hw,n=re.subn(r'<div class="brand"><svg.*?</svg></div>',lambda m:'<div class="brand"><img src="data:image/png;base64,'+logo+'" alt="Wi-Fi Config"></div>',hw,count=1,flags=re.S)
           assert n==1
           hw=hw.replace('</style>','.head .brand{padding:0;background:none;border:0;box-shadow:none;overflow:hidden}.head .brand img{display:block;width:100%;height:100%;object-fit:contain}.device img,.modelpick img{filter:none}</style>',1)
-          hw=hw.replace('V2.0.3</span>','V2.0.41</span>').replace('V2.0</span>','V2.0.41</span>')
+          hw=hw.replace('V2.0.3</span>','V2.0.42</span>').replace('V2.0</span>','V2.0.42</span>')
           (assets/'huawei-ui.html').write_text(hw)
           print('Imagens prontas incorporadas sem qualquer recorte adicional.')
           PY
@@ -221,7 +224,7 @@ jobs:
           "$BT/zipalign" -P 16 -f 4 "${apks[0]}" unsigned/wifi-config-unsigned-aligned.apk
           "$BT/zipalign" -c -P 16 4 unsigned/wifi-config-unsigned-aligned.apk
           "$BT/aapt" dump badging unsigned/wifi-config-unsigned-aligned.apk > unsigned/manifesto.txt
-          grep -Fq "package: name='br.com.wificonfig.stable' versionCode='91' versionName='2.0.41'" unsigned/manifesto.txt
+          grep -Fq "package: name='br.com.wificonfig.stable' versionCode='92' versionName='2.0.42'" unsigned/manifesto.txt
           grep -Fq "application-label:'Wi-Fi Config Oficial'" unsigned/manifesto.txt
           if grep -q 'application-debuggable' unsigned/manifesto.txt; then exit 1; fi
       - name: Assinar e verificar o certificado permanente
@@ -243,15 +246,62 @@ jobs:
           fi
           mkdir -p signed
           BT="$ANDROID_HOME/build-tools/35.0.0"
-          "$BT/apksigner" sign --ks "$keydir/wifi-config.p12" --ks-type PKCS12 --ks-key-alias wifi-config --ks-pass env:WIFI_CONFIG_KEYSTORE_PASSWORD --key-pass env:WIFI_CONFIG_KEYSTORE_PASSWORD --out signed/WiFi-Config-v2.0.41.apk unsigned/wifi-config-unsigned-aligned.apk
-          "$BT/apksigner" verify --verbose --print-certs signed/WiFi-Config-v2.0.41.apk > signed/verification.txt
+          "$BT/apksigner" sign --ks "$keydir/wifi-config.p12" --ks-type PKCS12 --ks-key-alias wifi-config --ks-pass env:WIFI_CONFIG_KEYSTORE_PASSWORD --key-pass env:WIFI_CONFIG_KEYSTORE_PASSWORD --out signed/WiFi-Config-v2.0.42.apk unsigned/wifi-config-unsigned-aligned.apk
+          "$BT/apksigner" verify --verbose --print-certs signed/WiFi-Config-v2.0.42.apk > signed/verification.txt
           digest=$(awk -F': ' '/Signer #1 certificate SHA-256 digest:/{print $2}' signed/verification.txt)
           test "$digest" = "$expected"
           test "$(grep -c 'certificate SHA-256 digest:' signed/verification.txt)" = 1
-          "$BT/zipalign" -c -P 16 4 signed/WiFi-Config-v2.0.41.apk
+          "$BT/zipalign" -c -P 16 4 signed/WiFi-Config-v2.0.42.apk
           echo "Certificado permanente validado."
       - uses: actions/upload-artifact@v4
         with:
-          name: WiFi-Config-v2.0.41-Oficial
-          path: signed/WiFi-Config-v2.0.41.apk
+          name: WiFi-Config-v2.0.42-Oficial
+          path: signed/WiFi-Config-v2.0.42.apk
           if-no-files-found: error
+  publish:
+    # Apenas a compilação assinada e verificada da branch oficial pode publicar.
+    if: github.ref == 'refs/heads/wifi-v242-update'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: wifi-updates
+          path: distribution
+      - uses: actions/download-artifact@v4
+        with:
+          name: WiFi-Config-v2.0.42-Oficial
+          path: signed-release
+      - name: Publicar feed e APK em um único commit
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import json, hashlib, shutil
+          root=Path('distribution')
+          apk=Path('signed-release/WiFi-Config-v2.0.42.apk')
+          feed=root/'latest.json'
+          version=92
+          old=json.loads(feed.read_text()) if feed.exists() else {}
+          if int(old.get('versionCode',0))>=version:
+              print('Versão já publicada ou superior; não substituir nem retroceder.')
+              raise SystemExit(0)
+          dest=root/'releases'/'WiFi-Config-v2.0.42.apk'
+          if dest.exists(): raise SystemExit('Arquivo versionado existente; publicação recusada.')
+          dest.parent.mkdir(exist_ok=True)
+          shutil.copyfile(apk,dest)
+          meta=dict(versionCode=version,versionName='2.0.42',apkUrl='https://raw.githubusercontent.com/g7190373-star/Wifitest/wifi-updates/releases/WiFi-Config-v2.0.42.apk',sha256=hashlib.sha256(dest.read_bytes()).hexdigest(),sizeBytes=dest.stat().st_size,notes='Atualizações pelo aplicativo com verificação de assinatura.')
+          feed.write_text(json.dumps(meta,ensure_ascii=False,indent=2)+'\n')
+          PY
+          cd distribution
+          git config user.name 'WiFi Config release'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          git add latest.json releases/
+          if git diff --cached --quiet; then
+            echo "Nenhuma nova versão para publicar."
+            exit 0
+          fi
+          git commit -m 'Publicar WiFi Config Oficial 2.0.42'
+          git push origin HEAD:wifi-updates
