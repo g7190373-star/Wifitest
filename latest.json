@@ -1,8 +1,8 @@
 {
-  "versionCode": 93,
-  "versionName": "2.0.43",
-  "apkUrl": "https://raw.githubusercontent.com/g7190373-star/Wifitest/wifi-updates/releases/WiFi-Config-v2.0.43.apk",
-  "sha256": "2e72349e92f8226e4f9abd350fd1e3befed29f2cb916c1d0c7231ec16004e75f",
-  "sizeBytes": 2253937,
-  "notes": "Diagnóstico inteligente de rede Wi-Fi com testes locais, DNS e internet."
+  "versionCode": 94,
+  "versionName": "2.0.44",
+  "apkUrl": "https://raw.githubusercontent.com/g7190373-star/Wifitest/wifi-updates/releases/WiFi-Config-v2.0.44.apk",
+  "sha256": "b4b9f1259c95fe67602f72a468ceb7e57f093fb361fa9a79cf35c46faf098035",
+  "sizeBytes": 2237553,
+  "notes": "Remoção do diagnóstico inteligente e restauração da interface da versão 2.0.42."
 }
