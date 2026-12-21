@@ -254,8 +254,9 @@ function privateReport(h) {
         await h.sandbox.fetch('/api/status');
         await sleep(30);
         const b=h.types('response');assert.equal(b.length,2);
-        assert.equal(b[0].schema.kind,'unsupported');assert.equal(b[0].schema.truncated,true);
-        assert.equal(b[1].schema.kind,'unsupported');
+        const bigResult=b.find(e=>e.id===h.types('request')[0].id),htmlResult=b.find(e=>e.id===h.types('request')[1].id);
+        assert.equal(bigResult.schema.kind,'unsupported');assert.equal(bigResult.schema.truncated,true);
+        assert.equal(htmlResult.schema.kind,'unsupported');
         const before=h.clones();
         for(let i=0;i<6;i++){
             h.fetchQueue.push(h.makeResponse({delay:50,body:'{"data":"'+SECRET+'"}'}));
