@@ -1,0 +1,51 @@
+name: Compilar Extrator Bifrost 1.0 (APK de análise)
+on:
+  workflow_dispatch:
+  push:
+    branches: [intelbras-bifrost-extractor]
+    paths: ['bifrost-extractor/**','.github/workflows/bifrost-extractor.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Preparar SDK
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" 'platforms;android-35' 'build-tools;35.0.0'
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+      - name: Testes do extrator
+        run: |
+          cd bifrost-extractor
+          node --check app/src/main/assets/collector.js
+          if [ -f tests/run.sh ]; then bash tests/run.sh; fi
+      - name: Compilar APK de análise
+        run: |
+          cd bifrost-extractor
+          gradle testReleaseUnitTest assembleRelease --no-daemon
+      - name: Alinhar e verificar manifesto
+        run: |
+          set -euo pipefail
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+          mkdir -p unsigned
+          "$BT/zipalign" -P 16 -f 4 bifrost-extractor/app/build/outputs/apk/release/app-release-unsigned.apk unsigned/bifrost-extractor-unsigned-aligned.apk
+          "$BT/zipalign" -c -P 16 4 unsigned/bifrost-extractor-unsigned-aligned.apk
+          "$BT/aapt" dump badging unsigned/bifrost-extractor-unsigned-aligned.apk > unsigned/manifesto.txt
+          grep -Fq "package: name='br.com.wificonfig.bifrost.extractor' versionCode='1' versionName='1.0'" unsigned/manifesto.txt
+          if grep -q 'application-debuggable' unsigned/manifesto.txt; then exit 1; fi
+          cp "$BT/lib/apksigner.jar" unsigned/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Bifrost-Extractor-1.0-UNSIGNED
+          path: unsigned/
+          retention-days: 1
+          if-no-files-found: error

@@ -1,0 +1,15 @@
+# Extrator Intelbras W6-1500 — 1.0
+APK de análise independente. Não substitui nem altera o Wi-Fi Config Oficial.
+
+## Preparação e coleta
+- Utilize somente equipamento próprio ou autorizado, isolado na bancada, sem cabo Ethernet conectado à porta WAN/internet. Não use dados reais de clientes; para testar uma configuração/salvamento, use dados fictícios em um roteador de testes.
+- Conecte o telefone à rede Wi-Fi do W6-1500; mantenha a conexão mesmo sem internet. Abra o Extrator Intelbras e toque Conectar. Confira o gateway detectado (de fábrica, 10.0.0.1).
+- A primeira tela é coletada automaticamente quando o WebView oferece injeção no início do documento. Toque Mapear tela em cada tela relevante. Se o equipamento estiver configurado, entre manualmente com a senha administrativa autorizada. Se estiver de fábrica, registre a tela inicial e, somente em bancada, continue o assistente com dados fictícios.
+- Visite Internet/PPPoE, Wi-Fi 2,4 e 5 GHz, canal, acesso remoto, dashboard e informações/versão do firmware. Toque Mapear tela antes de cada mudança de página, inclusive em diálogos importantes. Somente para observar uma gravação no equipamento de teste isolado, aplique manualmente; o extrator nunca preenche, clica ou grava sozinho.
+- Wi-Fi (nome/senha) deve ficar por último, pois poderá desconectar o telefone. Exporte uma coleta antes de salvar o Wi-Fi. Se precisar continuar, reconecte à rede e volte ao extrator. O relatório continua em memória enquanto a atividade permanecer viva. O painel é desconectado quando o app sai de primeiro plano.
+- Toque Exportar, escolha um arquivo local e envie o JSON para análise. Se o firmware não estiver presente no relatório, informe a versão exibida no painel, sem senha, MAC, serial ou login.
+
+## Escopo técnico
+Captura passiva das chamadas fetch/XHR observadas no documento principal e de estrutura DOM (elementos, tipos, nomes/IDs reconhecidos, rotas sanitizadas). A captura não é um proxy de tráfego; recursos de navegador fora de fetch/XHR (como WebSockets, workers e navegações de formulário) podem não aparecer. A injeção tardia, caso necessária, pode perder as primeiras chamadas. O navegador pode ter comportamento de rede fora dos callbacks, inclusive redirecionamentos de subrecursos; por isso a bancada sem WAN é requisito. Requisições externas diretas, popups e downloads são bloqueados e o roteador é acessado pelo gateway privado identificado na rede Wi-Fi; não contornar autenticação ou certificados.
+O relatório não inclui corpos completos, valores de formulário, credenciais, headers, tokens, cookies, texto bruto nem SSIDs. A captura inspeciona representações em memória de JSON/form para produzir apenas chaves/tipos de uma lista fechada e sanitiza novamente em Java; firmware/modelo são aceitos somente por padrão estrito. Desconhecidos são redigidos. Nenhum envio automático; o usuário opta por salvar o arquivo.
+Limites por documento: 1000 eventos, 512 KiB; por sessão do app: 2000 eventos ou 1,2 MB de JSON compacto. Relatório indentado pode ser maior. Captura incompleta ou limite atingido: exportar antes de limpar. Testes físicos do W6-1500 ainda necessários.

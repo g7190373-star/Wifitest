@@ -1,0 +1,10 @@
+<resources>
+    <style name="ExtractorTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:statusBarColor">#081B40</item>
+        <item name="android:navigationBarColor">#EFF4FA</item>
+        <item name="android:colorAccent">#125DCC</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+</resources>

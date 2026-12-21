@@ -1,0 +1,330 @@
+package br.com.wificonfig.bifrost;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.net.ConnectivityManager;
+import android.net.LinkProperties;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.RouteInfo;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.WindowManager;
+import android.webkit.CookieManager;
+import android.webkit.SslErrorHandler;
+import android.net.http.SslError;
+import android.webkit.ServiceWorkerClient;
+import android.webkit.ServiceWorkerController;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebStorage;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Toast;
+
+import androidx.webkit.ScriptHandler;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
+
+/** Separate, local-only workflow for auditing the owner-authorized Bifrost panel. */
+public final class MainActivity extends Activity implements ExtractorUi.Actions {
+    static final int EXPORT = 42;
+    private WebView web;
+    private ExtractorUi ui;
+    private ConnectivityManager connectivity;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final RecordStore records = new RecordStore();
+    private volatile Network selected;
+    private volatile String host = "";
+    private volatile boolean browsing = false;
+    private volatile boolean destroyed = false;
+    private Network previous;
+    private ScriptHandler earlyScript;
+    private boolean listenerInstalled=false, earlyAvailable=false, ready=false, documentLimited=false;
+    private String collector="";
+    private String exportData;
+    private int connectEpoch=0;
+    private final Runnable poll = new Runnable(){@Override public void run(){
+        if(destroyed)return;
+        if(browsing&&!routeStillValid()){
+            disconnect("Rede alterada. Reconecte ao Wi-Fi do W6-1500 e toque em Conectar.");
+        }else if(!browsing){showAvailable();}
+        main.postDelayed(this,1300);
+    }};
+
+    private static final class Route {
+        final Network network;
+        final String gateway;
+        Route(Network n,String g){network=n;gateway=g;}
+    }
+    @Override public void onCreate(Bundle state){
+        super.onCreate(state);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        connectivity=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
+        web = new WebView(this);
+        web.setSaveEnabled(false);
+        web.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        WebView.setWebContentsDebuggingEnabled(false);
+        WebSettings ws=web.getSettings();
+        ws.setJavaScriptEnabled(true);ws.setDomStorageEnabled(true);ws.setBlockNetworkLoads(true);
+        ws.setAllowFileAccess(false);ws.setAllowContentAccess(false);
+        ws.setAllowFileAccessFromFileURLs(false);ws.setAllowUniversalAccessFromFileURLs(false);
+        ws.setSaveFormData(false);ws.setCacheMode(WebSettings.LOAD_NO_CACHE);
+        ws.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        ws.setJavaScriptCanOpenWindowsAutomatically(false);ws.setSupportMultipleWindows(false);
+        ws.setGeolocationEnabled(false);ws.setMediaPlaybackRequiresUserGesture(true);
+        ws.setSafeBrowsingEnabled(true);
+        CookieManager cookies=CookieManager.getInstance();
+        cookies.setAcceptCookie(true);cookies.setAcceptThirdPartyCookies(web,false);
+        cookies.removeAllCookies(null);cookies.flush();
+        WebStorage.getInstance().deleteAllData();
+        web.clearCache(true);web.clearHistory();web.clearFormData();
+        try(InputStream in=getAssets().open("collector.js"); java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){byte[] b=new byte[8192]; int n; while((n=in.read(b))!=-1)out.write(b,0,n);collector=new String(out.toByteArray(),StandardCharsets.UTF_8);}catch(Exception e){collector="";}
+        web.setWebChromeClient(new WebChromeClient(){
+            @Override public boolean onCreateWindow(WebView v,boolean dialog,boolean gesture,android.os.Message result){return false;}
+            @Override public void onPermissionRequest(android.webkit.PermissionRequest r){r.deny();}
+            @Override public void onGeolocationPermissionsShowPrompt(String origin,android.webkit.GeolocationPermissions.Callback cb){cb.invoke(origin,false,false);}
+            @Override public boolean onShowFileChooser(WebView v,android.webkit.ValueCallback<Uri[]> cb,FileChooserParams p){cb.onReceiveValue(null);return true;}
+        });
+        web.setDownloadListener((u,a,d,m,l)->notice("Download externo bloqueado. Este extrator não instala firmware."));
+        web.setWebViewClient(new WebViewClient(){
+            @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req){return !permit(req.getUrl());}
+            @Override public boolean shouldOverrideUrlLoading(WebView v,String url){return !permit(Uri.parse(url));}
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest req){return permit(req.getUrl())?null:blocked();}
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v,String u){return permit(Uri.parse(u))?null:blocked();}
+            @Override public void onPageStarted(WebView v,String u,android.graphics.Bitmap b){
+                if(!permit(Uri.parse(u))){if(browsing){v.stopLoading();disconnect("Página fora do endereço autorizado foi bloqueada.");}return;}
+                ready=false; ui.setPanelStatus("Carregando painel…",false);updateActions();
+            }
+            @Override public void onPageFinished(WebView v,String u){
+                if(!permit(Uri.parse(u)))return;
+                ui.setPanelStatus("Painel local aberto",true);
+                if(!earlyAvailable && listenerInstalled && !collector.isEmpty()){
+                    v.evaluateJavascript(script("late"),ignored->{});
+                }
+                if(earlyAvailable&&ready)updateActions();
+            }
+            @Override public void onReceivedError(WebView v,WebResourceRequest req,WebResourceError error){
+                if(req.isForMainFrame()&&browsing){ready=false;ui.setPanelStatus("Painel não respondeu. Confira a rede e reconecte.",false);updateActions();}
+            }
+            @Override public void onReceivedSslError(WebView v,SslErrorHandler h,SslError e){
+                h.cancel();ready=false;ui.setPanelStatus("Certificado HTTPS não confiável. Acesso bloqueado.",false);updateActions();
+            }
+        });
+        try{
+            ServiceWorkerController.getInstance().getServiceWorkerWebSettings().setAllowContentAccess(false);
+            ServiceWorkerController.getInstance().getServiceWorkerWebSettings().setAllowFileAccess(false);
+            ServiceWorkerController.getInstance().setServiceWorkerClient(new ServiceWorkerClient(){
+                @Override public WebResourceResponse shouldInterceptRequest(WebResourceRequest req){return permit(req.getUrl())?null:blocked();}
+            });
+        }catch(RuntimeException ignored){}
+        ui=new ExtractorUi(this,web,this);
+        showAvailable();updateCapture();
+        main.post(poll);
+        if(collector.isEmpty()){ui.setPanelStatus("Coletor ausente. Instalação inválida.",false);updateActions();}
+    }
+    private void notice(String s){main.post(()->{if(!isFinishing()&&!destroyed)Toast.makeText(this,s,Toast.LENGTH_LONG).show();});}
+    private static WebResourceResponse blocked(){return new WebResourceResponse("text/plain","UTF-8",403,"Forbidden",java.util.Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));}
+    private static boolean directWifi(NetworkCapabilities c){
+        return c!=null&&c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)&&!c.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)&&!c.hasTransport(NetworkCapabilities.TRANSPORT_VPN)&&c.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN);
+    }
+    private static boolean privateV4(InetAddress a){
+        if(!(a instanceof Inet4Address)||a.isAnyLocalAddress()||a.isLoopbackAddress()||a.isMulticastAddress())return false;
+        byte[] v=a.getAddress();int x=v[0]&255,y=v[1]&255;
+        return x==10||(x==172&&y>=16&&y<=31)||(x==192&&y==168);
+    }
+    private String gateway(Network n){
+        try{
+            if(connectivity==null||n==null||!directWifi(connectivity.getNetworkCapabilities(n)))return "";
+            LinkProperties lp=connectivity.getLinkProperties(n);
+            if(lp==null)return "";
+            Set<String> ips=new HashSet<>();
+            for(RouteInfo r:lp.getRoutes())if(r.isDefaultRoute()&&privateV4(r.getGateway()))ips.add(r.getGateway().getHostAddress());
+            return ips.size()==1?ips.iterator().next():"";
+        }catch(RuntimeException e){return "";}
+    }
+    private Route findRoute(){
+        try{
+            if(connectivity==null)return null;
+            Network active=connectivity.getActiveNetwork();
+            String actual=gateway(active);if(!actual.isEmpty())return new Route(active,actual);
+            ArrayList<Route> routes=new ArrayList<>();
+            for(Network n:connectivity.getAllNetworks()){String g=gateway(n);if(!g.isEmpty())routes.add(new Route(n,g));}
+            return routes.size()==1?routes.get(0):null;
+        }catch(RuntimeException e){return null;}
+    }
+    private boolean routeStillValid(){
+        Network n=selected;String h=host;
+        try{return browsing&&n!=null&&!h.isEmpty()&&n.equals(connectivity.getBoundNetworkForProcess())&&h.equals(gateway(n));}
+        catch(RuntimeException e){return false;}
+    }
+    private boolean permit(Uri u){
+        if(u==null||!routeStillValid())return false;
+        String scheme=u.getScheme();int port=u.getPort();
+        return host.equals(u.getHost())&&u.getUserInfo()==null
+            &&(("http".equals(scheme)&&(port==-1||port==80))||("https".equals(scheme)&&(port==-1||port==443)));
+    }
+    private boolean sourceAllowed(Uri u){return permit(u)&& (u.getPath()==null||u.getPath().isEmpty()||"/".equals(u.getPath()));}
+    private void showAvailable(){
+        Route r=findRoute();
+        if(ui==null)return;
+        ui.setWifiStatus(r==null?"Conecte ao Wi-Fi do equipamento":"Wi-Fi disponível • gateway "+r.gateway,r!=null);
+        updateActions();
+    }
+    private void updateActions(){
+        if(ui==null)return;
+        ui.setActionsEnabled(!collector.isEmpty(),browsing&&ready&&!documentLimited&&!records.isFull(),records.size()>0,records.size()>0);
+    }
+    private void updateCapture(){
+        ui.setCaptureStatus((records.isFull()||documentLimited)?"Limite alcançado; exporte antes de limpar ou reconecte.":!browsing?"Captura aguardando conexão":ready?(earlyAvailable?"Captura passiva ativa":"Captura tardia — início pode faltar"):"Aguardando confirmação do coletor",records.size());
+        updateActions();
+    }
+    private String script(String mode){
+        return "(function(){if(window.top!==window)return;window.__BIFROST_DOCUMENT_START="+("document-start".equals(mode)?"true":"false")+";window.BifrostBridge={record:function(s){window.BifrostNative.postMessage(s);}};})();\n"+collector;
+    }
+    @Override public void onConnect(){
+        if(destroyed)return;
+        Route r=findRoute();
+        if(r==null){notice("Conecte-se a uma única rede Wi-Fi do equipamento. Não usaremos dados móveis.");showAvailable();return;}
+        new AlertDialog.Builder(this).setTitle("Confirmar equipamento de teste")
+            .setMessage("Endereço encontrado: "+r.gateway+".\n\nUse apenas o Intelbras W6-1500 autorizado, isolado em bancada, sem cabo WAN. Use credenciais fictícias para a configuração de teste sempre que possível. O extrator não grava comandos por conta própria.")
+            .setNegativeButton("Cancelar",null).setPositiveButton("Abrir painel",(d,w)->connect(r)).show();
+    }
+    private void removeBridge(){
+        if(earlyScript!=null){try{earlyScript.remove();}catch(RuntimeException ignored){}earlyScript=null;}
+        if(listenerInstalled){try{WebViewCompat.removeWebMessageListener(web,"BifrostNative");}catch(RuntimeException ignored){}listenerInstalled=false;}
+        earlyAvailable=false;
+    }
+    private void connect(Route r){
+        disconnect(null);
+        final int epoch=connectEpoch;
+        // Wait for asynchronous cookie deletion before allowing a new panel session.
+        CookieManager.getInstance().removeAllCookies(ignored->{
+            if(destroyed||epoch!=connectEpoch||isFinishing())return;
+            try{CookieManager.getInstance().flush();WebStorage.getInstance().deleteAllData();}catch(RuntimeException e){notice("Não foi possível limpar a sessão anterior.");return;}
+            connectClean(r);
+        });
+    }
+    private void connectClean(Route r){
+        if(!r.gateway.equals(gateway(r.network))){notice("Rede mudou; toque em Conectar novamente.");return;}
+        try{
+            previous=connectivity.getBoundNetworkForProcess();
+            if(!connectivity.bindProcessToNetwork(r.network)){previous=null;throw new IllegalStateException();}
+            selected=r.network;host=r.gateway;browsing=true;ready=false;records.newSession();
+            Set<String> origins=new HashSet<>(Arrays.asList("http://"+host,"https://"+host));
+            if(!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)){
+                disconnect("Atualize o Android System WebView. Captura protegida indisponível.");return;
+            }
+            WebViewCompat.addWebMessageListener(web,"BifrostNative",origins,(view,message,source,isMainFrame,proxy)->{
+                if(!isMainFrame||!sourceAllowed(source)||destroyed)return;
+                String data;
+                try{data=message.getData();}catch(RuntimeException e){return;}
+                JSONObject accepted=records.accept(data);
+                if(accepted!=null){String type=accepted.optString("type");if("ready".equals(type)){ready=true;documentLimited=false;}else if("limit".equals(type))documentLimited=true;}
+                updateCapture();
+            });
+            listenerInstalled=true;
+            if(WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)){
+                earlyScript=WebViewCompat.addDocumentStartJavaScript(web,script("document-start"),origins);
+                earlyAvailable=true;
+            }
+            ui.setWifiStatus("Conectado ao Wi-Fi • "+host,true);ui.setPanelStatus("Abrindo painel…",false);
+            updateCapture();
+            web.getSettings().setBlockNetworkLoads(false);
+            try{ServiceWorkerController.getInstance().getServiceWorkerWebSettings().setBlockNetworkLoads(false);}catch(RuntimeException ignored){}
+            web.loadUrl("http://"+host+"/");
+        }catch(Exception e){disconnect("Não foi possível abrir com segurança. Verifique a rede e o Android System WebView.");}
+    }
+    private void disconnect(String reason){
+        ++connectEpoch;
+        boolean wasBrowsing=browsing;Network n=selected;Network restore=previous;
+        browsing=false;ready=false;documentLimited=false;selected=null;host="";previous=null;
+        if(web!=null){
+            web.getSettings().setBlockNetworkLoads(true);
+            try{ServiceWorkerController.getInstance().getServiceWorkerWebSettings().setBlockNetworkLoads(true);}catch(RuntimeException ignored){}
+            if(wasBrowsing){web.stopLoading();web.loadUrl("about:blank");}
+            removeBridge();
+            try{if(wasBrowsing){CookieManager.getInstance().removeAllCookies(null);CookieManager.getInstance().flush();WebStorage.getInstance().deleteAllData();web.clearCache(true);web.clearHistory();web.clearFormData();}}catch(RuntimeException ignored){}
+        }
+        try{if(n!=null&&n.equals(connectivity.getBoundNetworkForProcess()))connectivity.bindProcessToNetwork(restore);}catch(RuntimeException ignored){}
+        if(ui!=null){if(reason!=null)ui.setPanelStatus(reason,false);else ui.setPanelStatus("Painel desconectado",false);showAvailable();updateCapture();}
+    }
+    @Override public void onMapScreen(){
+        if(!browsing||!ready||documentLimited||records.isFull()||!permit(Uri.parse(web.getUrl()==null?"":web.getUrl()))) {notice("Aguarde o painel e a captura ficarem prontos.");return;}
+        int before=records.size();
+        web.evaluateJavascript("(function(){try{return !!(window.__bifrostCollector&&window.__bifrostCollector.snapshot&&window.__bifrostCollector.snapshot())}catch(e){return false}})()",ignored->{
+            main.postDelayed(()->{if(!destroyed)notice(records.size()>before?"Estrutura registrada no relatório.":"Nenhuma nova estrutura confirmada. Verifique o limite e tente novamente.");},350);
+        });
+    }
+    @Override public void onExport(){
+        if(records.size()==0){notice("Ainda não há dados coletados.");return;}
+        try{
+            JSONObject doc=new JSONObject();
+            doc.put("extractor","Bifrost Extractor 1.0");
+            doc.put("expectedModel","W6-1500");
+            doc.put("capture","Metadados passivos; não inclui valores de formulários, senhas, tokens, cookies ou conteúdo bruto.");
+            doc.put("limitReached",records.isFull());
+            doc.put("eventCount",records.size());
+            doc.put("events",records.snapshot());
+            exportData=doc.toString(2);
+            Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType("application/json");i.putExtra(Intent.EXTRA_LOCAL_ONLY,true);i.putExtra(Intent.EXTRA_TITLE,"Intelbras-W6-1500-analise.json");startActivityForResult(i,EXPORT);
+        }catch(Exception e){notice("Não foi possível preparar o relatório.");}
+    }
+    @Override protected void onActivityResult(int request,int result,Intent data){
+        super.onActivityResult(request,result,data);
+        if(request!=EXPORT)return;
+        final String report=exportData;exportData=null;
+        if(result!=RESULT_OK||data==null||data.getData()==null||report==null)return;
+        Uri destination=data.getData();
+        new Thread(()->{
+            try(OutputStream out=getContentResolver().openOutputStream(destination,"w")){
+                if(out==null)throw new IllegalStateException();
+                out.write(report.getBytes(StandardCharsets.UTF_8));out.flush();notice("Relatório salvo. Envie o JSON para análise.");
+            }catch(Exception e){notice("Falha ao salvar. Tente exportar novamente.");}
+        },"bifrost-export").start();
+    }
+    @Override public void onClear(){
+        new AlertDialog.Builder(this).setTitle("Limpar coleta?")
+            .setMessage("Apaga os metadados armazenados nesta sessão. Para reiniciar os limites de captura do painel, reconecte. Não altera o roteador.")
+            .setNegativeButton("Cancelar",null).setPositiveButton("Limpar",(d,w)->{records.clear();updateCapture();}).show();
+    }
+    @Override public void onBack(){
+        if(browsing&&ready&&routeStillValid()&&web.canGoBack()){web.goBack();return;}
+        if(records.size()>0){new AlertDialog.Builder(this).setTitle("Sair do extrator?")
+            .setMessage("Os dados não exportados serão perdidos. Exporte o relatório antes de sair.")
+            .setNegativeButton("Continuar",null).setPositiveButton("Sair",(d,w)->finish()).show();}
+        else finish();
+    }
+    @Override public void onBackPressed(){onBack();}
+    @Override protected void onStop(){
+        if(browsing)disconnect("Painel pausado ao sair da tela. Exporte a coleta ou reconecte.");
+        else ++connectEpoch;
+        super.onStop();
+    }
+    @Override protected void onDestroy(){
+        destroyed=true; main.removeCallbacksAndMessages(null);disconnect(null);
+        if(web!=null){web.destroy();web=null;}
+        records.clear();super.onDestroy();
+    }
+}
