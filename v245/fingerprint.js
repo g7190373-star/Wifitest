@@ -1,0 +1,14 @@
+(function(){
+const g=id=>document.getElementById(id);
+const visible=e=>!!(e&&e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'&&getComputedStyle(e).display!=='none');
+// Only identity surfaces, never SSID, arbitrary body text or common TP-Link form controls.
+const meta=[...document.querySelectorAll('meta[name="product"],meta[name="model"],meta[name="application-name"]')].map(e=>e.content||'');
+const labels=[...document.querySelectorAll('header h1,header h2,h1,.model-name,#modelName,#productName,#deviceModel')].filter(e=>visible(e)&&!['INPUT','SELECT','TEXTAREA'].includes(e.tagName)).map(e=>(e.innerText||'').trim()).filter(t=>t.length<=100);
+const identity=[document.title||'',...meta,...labels].join(' ').toLowerCase();
+const xx=/\bxx530v\b/.test(identity),xc=/\bxc220[-_ ]?g3\b/.test(identity),hwName=/\bws7001\b|\bhuawei\s+ax2\b/.test(identity);
+const scripts=[...document.scripts].map(e=>{try{return new URL(e.src,location.href).pathname.toLowerCase()}catch(_){return ''}});
+const hwShell=scripts.includes('/views/login/login.js')||scripts.includes('/views/home/home.js');
+const hw=hwName||(hwShell&&(!!g('userpassword_ctrl')||!!g('content_wifi_name2G_ctrl')||!!g('wlan_setting_form')||/\bhuawei\b/i.test(document.title||'')))||(scripts.includes('/pages/guide/guide.js')&&g('guide_user_agree_ctrl_checkbox_option')&&g('privacylink'));
+const matches=[xx?'xx':'',xc?'xc':'',hw?'hw':''].filter(Boolean);
+return matches.length===1?matches[0]:matches.length>1?'ambiguous':'';
+})()
