@@ -1,8 +1,8 @@
 {
-  "versionCode": 94,
-  "versionName": "2.0.44",
-  "apkUrl": "https://raw.githubusercontent.com/g7190373-star/Wifitest/wifi-updates/releases/WiFi-Config-v2.0.44.apk",
-  "sha256": "b4b9f1259c95fe67602f72a468ceb7e57f093fb361fa9a79cf35c46faf098035",
+  "versionCode": 95,
+  "versionName": "2.0.45",
+  "apkUrl": "https://raw.githubusercontent.com/g7190373-star/Wifitest/wifi-updates/releases/WiFi-Config-v2.0.45.apk",
+  "sha256": "5a482814f6684e421c2149d940deb3a8fad9da3d2ed37555a3d2a887be5ec27e",
   "sizeBytes": 2237553,
-  "notes": "Remoção do diagnóstico inteligente e restauração da interface da versão 2.0.42."
+  "notes": "Correções na identificação dos modelos TP-Link AX3000 e AC1200 e recuperação automática da inicialização do XC220-G3. Teste físico pendente."
 }
