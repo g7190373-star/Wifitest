@@ -160,7 +160,7 @@ final class RecordStore {
     }
     private static String assetPath(String value){
         if(value.matches("^/(?:static/js|js|assets)/~\\.js$"))return value;
-        if(value.matches("^/(?:www/)?static/js/(?:main|runtime-main)\\.[a-fA-F0-9]{8,32}\\.js$")||
+        if(value.matches("^/(?:www/)?static/js/(?:main|runtime-main)\\.[a-fA-F0-9]{8,32}(?:\\.chunk)?\\.js$")||
             value.matches("^/(?:www/)?static/js/[0-9]{1,6}\\.[a-fA-F0-9]{8,32}\\.chunk\\.js$"))return value;
         return "";
     }
@@ -182,7 +182,7 @@ final class RecordStore {
                 if(typeMatches){
                     String leaf=p.optString(p.length()-1);
                     boolean action=apiPath.matches("^/(?:api/v1/)?action/update/?$");
-                    if(action=="actionid".equals(normalized(leaf))){
+                    if(!"actionid".equals(normalized(leaf))||action){
                         Object safe=safeScalar(leaf,hint);if(safe!=null)row.put("hint",safe);
                     }
                 }

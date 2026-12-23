@@ -192,14 +192,16 @@
 
     // Only documented non-secret controls may retain a small semantic scalar.
     const BOOL_HINTS = new Set('enable enabled disable disabled active success ok connected broadcast isroot wps show_wizard login_enable has_internet wan_cable remotize_connected running napt_enable vlan_enable prefix_enable ipv6enabled pingwan enable_ip_range syncing mu_mimo beamforming ofdma twt'.split(' '));
-    const ENUM_HINTS = new Set('mode operationmode opmode protocol frequency frequencyband band security authmode authenticationmode encryption cipher cypher crypto ieee_std extension type'.split(' '));
-    const ENUM_VALUES = new Set('pppoe dhcp static bridge auto automatic router repeater ap accesspoint wireless ethernet wpa wpa2 wpa3 wpa-psk wpa2-psk wpa3-sae wpa2/wpa3 aes tkip none 2.4ghz 5ghz 2.4g 5g 2g'.split(' '));
+    const ENUM_HINTS = new Set('mode operationmode opmode protocol frequency frequencyband band security authmode authenticationmode encryption cipher cypher crypto ieee_std extension type address_mode_v6 connectiontype wantype backhaul radioid'.split(' '));
+    const ENUM_VALUES = new Set('pppoe dhcp static bridge auto automatic router repeater ap accesspoint wireless ethernet wpa wpa2 wpa3 wpa-psk wpa2-psk wpa3-sae wpa2/wpa3 aes tkip none 2.4ghz 5ghz 2.4g 5g 2g manual mixed radio0 radio1 ipv4 ipv6 ipv4v6 dual dualstack 802.11b 802.11g 802.11n 802.11a 802.11ac 802.11ax b g n a ac ax b/g/n a/n/ac/ax open sae psk ccmp tkip+aes'.split(' '));
     function hintOf(key, value) {
         const k = String(key || '').toLowerCase();
         if (typeof value === 'boolean' && BOOL_HINTS.has(k)) return value;
         if (typeof value === 'number' && Number.isInteger(value)) {
             if (['channel','configuredchannel'].includes(k) && value >= 0 && value <= 196) return value;
             if (['bandwidth','channelwidth'].includes(k) && [20,40,80,160].includes(value)) return value;
+            if (k === 'port' && [80,443,8080,8443].includes(value)) return value;
+            if (k === 'mtu' && [1280,1480,1492,1500].includes(value)) return value;
             if (['frequency','radioid'].includes(k) && [0,1].includes(value)) return value;
             if (k === 'actionid' && value >= 0 && value <= 255) return value;
             if (['mode','operationmode','opmode','protocol','crypto','cipher','cypher'].includes(k) && value >= 0 && value <= 32) return value;

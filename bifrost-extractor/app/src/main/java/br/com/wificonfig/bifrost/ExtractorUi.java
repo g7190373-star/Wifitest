@@ -34,6 +34,7 @@ public final class ExtractorUi {
         void onConnect();
         void onMapScreen();
         void onExport();
+        void onExportScripts();
         void onClear();
         void onBack();
     }
@@ -42,7 +43,7 @@ public final class ExtractorUi {
     private final boolean dark;
     private final int base,paper,ink,muted,accent,edge,navy,well;
     private final Status wifi,panel,capture;
-    private final Button connect,map,export,clear;
+    private final Button connect,map,export,clear,scripts;
 
     public ExtractorUi(Activity a, WebView web, Actions actions) {
         if(a==null||web==null||actions==null)throw new IllegalArgumentException("UI requires Activity, WebView and actions");
@@ -123,6 +124,9 @@ public final class ExtractorUi {
             addAction(first,connect,0);addAction(first,map,6);addAction(first,export,6);addAction(first,clear,6);
             footer.addView(first,new LinearLayout.LayoutParams(-1,-2));
         }
+        scripts=action("Exportar scripts estáticos","Baixar ZIP separado dos pacotes JavaScript reconhecidos; exige revisão",false,false,()->actions.onExportScripts());
+        add(footer,scripts,7);
+        setScriptsEnabled(false);
         TextView privacy=text("Somente equipamentos autorizados. Coleta técnica local até limpar; não altera configurações ou exporta credenciais.",11.5f,muted,false);
         privacy.setGravity(Gravity.CENTER);privacy.setLineSpacing(dp(2),1f);add(footer,privacy,9);
         // Landscape: move tools into a scrollable side column rather than consuming
@@ -180,6 +184,8 @@ public final class ExtractorUi {
     public void setActionsEnabled(boolean canConnect,boolean canMap,boolean canExport,boolean canClear){
         enabled(connect,canConnect);enabled(map,canMap);enabled(export,canExport);enabled(clear,canClear);
     }
+
+    public void setScriptsEnabled(boolean canExport){enabled(scripts,canExport);}
 
     private void enabled(Button action,boolean value){
         action.setEnabled(value);action.setAlpha(value?1f:.48f);

@@ -58,7 +58,7 @@ public class RecordStoreTest {
           .put("fields",new org.json.JSONArray().put(field("actionid","number",42)).put(field("mode","number",7))));
         fields=store.accept(action.toString()).getJSONObject("schema").getJSONArray("fields");
         assertEquals(42,fields.getJSONObject(0).getInt("hint"));
-        assertFalse(fields.getJSONObject(1).has("hint"));
+        assertEquals(7,fields.getJSONObject(1).getInt("hint"));
         evt.put("path","/api/v1/session");
         fields=store.accept(evt.toString()).getJSONObject("schema").getJSONArray("fields");
         for(int i=0;i<fields.length();i++)assertFalse(fields.getJSONObject(i).has("hint"));

@@ -40,6 +40,13 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.FileInputStream;
+import java.net.HttpURLConnection;
+import java.net.CookieHandler;
+import java.net.URL;
+import java.util.LinkedHashSet;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.Inet4Address;
@@ -52,7 +59,13 @@ import java.util.Set;
 
 /** Separate, local-only workflow for auditing the owner-authorized Bifrost panel. */
 public final class MainActivity extends Activity implements ExtractorUi.Actions {
-    static final int EXPORT = 42;
+    static final int EXPORT = 42, EXPORT_SCRIPTS=43;
+    private static final int MAX_SCRIPTS=24, MAX_SCRIPT_BYTES=4*1024*1024, MAX_SCRIPTS_BYTES=8*1024*1024;
+    private static final java.util.regex.Pattern STATIC_SCRIPT=java.util.regex.Pattern.compile(
+        "^/(?:www/)?static/js/(?:(?:main|runtime-main)\\.[a-fA-F0-9]{8,32}(?:\\.chunk)?|[0-9]{1,6}\\.[a-fA-F0-9]{8,32}\\.chunk)\\.js$");
+    private final Set<String> staticAssets=new LinkedHashSet<>();
+    private volatile boolean scriptsBusy=false;
+    private File scriptArchive;
     private WebView web;
     private ExtractorUi ui;
     private ConnectivityManager connectivity;
@@ -70,7 +83,7 @@ public final class MainActivity extends Activity implements ExtractorUi.Actions 
     private boolean listenerInstalled=false, earlyAvailable=false, ready=false, documentLimited=false;
     private String collector="";
     private String exportData;
-    private int connectEpoch=0;
+    private volatile int connectEpoch=0;
     private final Runnable poll = new Runnable(){@Override public void run(){
         if(destroyed)return;
         if(browsing&&!routeStillValid()){
@@ -90,6 +103,8 @@ public final class MainActivity extends Activity implements ExtractorUi.Actions 
         connectivity=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
         // Application-private, excluded from device backup. Only rebuilt sanitized records.
         checkpoint=new AtomicFile(new File(getNoBackupFilesDir(),"bifrost-structural-checkpoint.json"));
+        // An interrupted previous export must not leave a reusable raw archive.
+        new File(getCacheDir(),"bifrost-script-export.tmp").delete();
         restoreCheckpoint();
         web = new WebView(this);
         web.setSaveEnabled(false);
@@ -120,7 +135,11 @@ public final class MainActivity extends Activity implements ExtractorUi.Actions 
         web.setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req){return !permit(req.getUrl());}
             @Override public boolean shouldOverrideUrlLoading(WebView v,String url){return !permit(Uri.parse(url));}
-            @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest req){return permit(req.getUrl())?null:blocked();}
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest req){
+                if(!permit(req.getUrl()))return blocked();
+                if("GET".equals(req.getMethod()))rememberStaticAsset(req.getUrl());
+                return null;
+            }
             @Override public WebResourceResponse shouldInterceptRequest(WebView v,String u){return permit(Uri.parse(u))?null:blocked();}
             @Override public void onPageStarted(WebView v,String u,android.graphics.Bitmap b){
                 if(!permit(Uri.parse(u))){if(browsing){v.stopLoading();disconnect("Página fora do endereço autorizado foi bloqueada.");}return;}
@@ -232,11 +251,113 @@ public final class MainActivity extends Activity implements ExtractorUi.Actions 
     }
     private void updateActions(){
         if(ui==null)return;
-        ui.setActionsEnabled(!collector.isEmpty(),browsing&&ready&&!documentLimited&&!records.isFull(),records.size()>0,records.size()>0);
+        ui.setActionsEnabled(!collector.isEmpty()&&!scriptsBusy,browsing&&ready&&!documentLimited&&!records.isFull()&&!scriptsBusy,records.size()>0&&!scriptsBusy,records.size()>0&&!scriptsBusy);
+        synchronized(staticAssets){ui.setScriptsEnabled(browsing&&!scriptsBusy&&scriptArchive==null&&!staticAssets.isEmpty());}
     }
     private void updateCapture(){
         ui.setCaptureStatus((records.isFull()||documentLimited)?"Limite alcançado; exporte antes de limpar ou reconecte.":!browsing?(records.size()>0?"Coleta guardada no aparelho":"Captura aguardando conexão"):ready?(earlyAvailable?"Captura passiva ativa":"Captura tardia — início pode faltar"):"Aguardando confirmação do coletor",records.size());
         updateActions();
+    }
+    private void rememberStaticAsset(Uri u){
+        int epoch=connectEpoch;
+        if(u==null||!permit(u)||u.getEncodedQuery()!=null||u.getEncodedFragment()!=null)return;
+        String path=u.getEncodedPath();
+        if(path==null||!STATIC_SCRIPT.matcher(path).matches())return;
+        // Store only exact, validated bundle URLs in volatile memory for the confirmed action.
+        // Never include them in the persistent report or exported JSON.
+        boolean added=false;
+        synchronized(staticAssets){
+            if(browsing&&epoch==connectEpoch&&host.equals(u.getHost())&&staticAssets.size()<MAX_SCRIPTS)
+                added=staticAssets.add(u.getScheme()+"://"+u.getHost()+path);
+        }
+        if(added)main.post(()->{if(!destroyed)updateActions();});
+    }
+    private void clearStaticAssets(){synchronized(staticAssets){staticAssets.clear();}}
+    @Override public void onExportScripts(){
+        if(!browsing||scriptsBusy||!routeStillValid()){notice("Conecte ao painel antes de exportar scripts.");return;}
+        final ArrayList<String> urls;
+        synchronized(staticAssets){urls=new ArrayList<>(staticAssets);}
+        if(urls.isEmpty()){notice("Nenhum pacote JavaScript estático reconhecido nesta sessão.");return;}
+        new AlertDialog.Builder(this).setTitle("Exportar scripts estáticos?")
+            .setMessage("Baixar até "+urls.size()+" arquivos JavaScript reconhecidos do painel local, sem login, cookies ou redirecionamentos. O ZIP é separado do relatório. Arquivos do fabricante podem conter dados: revise antes de compartilhar. Use somente equipamento autorizado, sem WAN.")
+            .setNegativeButton("Cancelar",null).setPositiveButton("Baixar e salvar ZIP",(d,w)->downloadScripts(urls)).show();
+    }
+    private void discardScriptArchive(){
+        File file=scriptArchive;scriptArchive=null;if(file!=null)file.delete();
+    }
+    private void downloadScripts(ArrayList<String> urls){
+        if(scriptsBusy||!routeStillValid()||scriptArchive!=null)return;
+        final Network network=selected;final String gateway=host;final int epoch=connectEpoch;
+        final File temporary=new File(getCacheDir(),"bifrost-script-export.tmp");
+        scriptsBusy=true;updateActions();
+        new Thread(()->{
+            int exported=0,skipped=0,total=0;
+            boolean cancelled=false,completed=false;
+            final long deadline=android.os.SystemClock.elapsedRealtime()+45_000L;
+            try{
+                // Do not use any global browser cookie store. No application HTTP authenticator
+                // is installed; no credentials are provided to this independent transport.
+                if(CookieHandler.getDefault()!=null)throw new IllegalStateException("CookieHandler installed");
+                try(ZipOutputStream zip=new ZipOutputStream(new FileOutputStream(temporary))){
+                    Set<String> exportedPaths=new HashSet<>();
+                    for(String value:urls){
+                        if(!sameScriptSession(network,gateway,epoch)||android.os.SystemClock.elapsedRealtime()>=deadline){cancelled=true;break;}
+                        if(total>=MAX_SCRIPTS_BYTES){skipped++;continue;}
+                        Uri uri=Uri.parse(value);String path=uri.getEncodedPath();
+                        if(path==null||!STATIC_SCRIPT.matcher(path).matches()||!permit(uri)||!gateway.equals(uri.getHost())||uri.getEncodedQuery()!=null||uri.getEncodedFragment()!=null){skipped++;continue;}
+                        if(exportedPaths.contains(path))continue;
+                        HttpURLConnection connection=null;
+                        try{
+                            connection=(HttpURLConnection)network.openConnection(new URL(value),java.net.Proxy.NO_PROXY);
+                            connection.setInstanceFollowRedirects(false);connection.setUseCaches(false);
+                            connection.setConnectTimeout(3500);connection.setReadTimeout(3500);
+                            connection.setRequestMethod("GET");connection.setRequestProperty("Accept","application/javascript, text/javascript, application/x-javascript, application/ecmascript");
+                            connection.setRequestProperty("Accept-Encoding","identity");
+                            if(connection.getResponseCode()!=200)throw new IllegalStateException("Not HTTP 200");
+                            String mime=connection.getContentType();
+                            if(mime==null||!mime.split(";",2)[0].trim().toLowerCase(java.util.Locale.ROOT).matches("(?:application|text)/(?:x-)?(?:javascript|ecmascript)"))throw new IllegalStateException("Not JavaScript");
+                            String encoding=connection.getContentEncoding();
+                            if(encoding!=null&&!"identity".equalsIgnoreCase(encoding))throw new IllegalStateException("Unexpected encoding");
+                            int allowed=Math.min(MAX_SCRIPT_BYTES,MAX_SCRIPTS_BYTES-total);
+                            if(connection.getContentLengthLong()>allowed)throw new IllegalStateException("Size limit");
+                            byte[] bytes;
+                            try(InputStream input=connection.getInputStream();ByteArrayOutputStream buffer=new ByteArrayOutputStream()){
+                                byte[] chunk=new byte[8192];int n;
+                                while((n=input.read(chunk))!=-1){
+                                    if(!sameScriptSession(network,gateway,epoch)||android.os.SystemClock.elapsedRealtime()>=deadline)throw new IllegalStateException("Network changed or timeout");
+                                    if(buffer.size()+n>allowed)throw new IllegalStateException("Size limit");
+                                    buffer.write(chunk,0,n);
+                                }
+                                bytes=buffer.toByteArray();
+                            }
+                            if(bytes.length==0)throw new IllegalStateException("Empty asset");
+                            // URI regex accepts only safe static bundle filenames, no traversal.
+                            zip.putNextEntry(new ZipEntry(path.substring(1)));zip.write(bytes);zip.closeEntry();
+                            total+=bytes.length;exported++;exportedPaths.add(path);
+                        }catch(Exception inaccessible){skipped++;}
+                        finally{if(connection!=null)connection.disconnect();}
+                    }
+                }
+                completed=exported>0&&!cancelled&&sameScriptSession(network,gateway,epoch);
+            }catch(Exception error){completed=false;}
+            final boolean ok=completed;final int count=exported, omissions=skipped;
+            main.post(()->{
+                scriptsBusy=false;
+                if(!ok||destroyed||isFinishing()){
+                    temporary.delete();if(!destroyed){notice("ZIP não gerado: nenhum script acessível sem autenticação, limite atingido, rede mudou ou tempo esgotado.");updateActions();}return;
+                }
+                scriptArchive=temporary;
+                if(omissions>0)notice(count+" script(s) pronto(s); "+omissions+" inacessível(is) ou fora dos limites.");
+                Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("application/zip");
+                i.putExtra(Intent.EXTRA_LOCAL_ONLY,true);i.putExtra(Intent.EXTRA_TITLE,"Intelbras-W6-1500-scripts-estaticos.zip");
+                try{startActivityForResult(i,EXPORT_SCRIPTS);}
+                catch(Exception error){discardScriptArchive();notice("Não foi possível abrir o seletor de arquivos.");}
+                updateActions();
+            });
+        },"bifrost-static-js-export").start();
+    }
+    private boolean sameScriptSession(Network network,String gateway,int epoch){
+        return !destroyed&&epoch==connectEpoch&&network!=null&&network.equals(selected)&&gateway.equals(host)&&routeStillValid();
     }
     private String script(String mode){
         return "(function(){if(window.top!==window)return;window.__BIFROST_DOCUMENT_START="+("document-start".equals(mode)?"true":"false")+";window.BifrostBridge={record:function(s){window.BifrostNative.postMessage(s);}};})();\n"+collector;
@@ -269,7 +390,7 @@ public final class MainActivity extends Activity implements ExtractorUi.Actions 
         try{
             previous=connectivity.getBoundNetworkForProcess();
             if(!connectivity.bindProcessToNetwork(r.network)){previous=null;throw new IllegalStateException();}
-            selected=r.network;host=r.gateway;browsing=true;ready=false;records.newSession();
+            clearStaticAssets();selected=r.network;host=r.gateway;browsing=true;ready=false;records.newSession();
             Set<String> origins=new HashSet<>(Arrays.asList("http://"+host,"https://"+host));
             if(!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)){
                 disconnect("Atualize o Android System WebView. Captura protegida indisponível.");return;
@@ -297,7 +418,7 @@ public final class MainActivity extends Activity implements ExtractorUi.Actions 
     private void disconnect(String reason){
         ++connectEpoch;
         boolean wasBrowsing=browsing;Network n=selected;Network restore=previous;
-        browsing=false;ready=false;documentLimited=false;selected=null;host="";previous=null;
+        browsing=false;ready=false;documentLimited=false;selected=null;host="";previous=null;clearStaticAssets();
         if(web!=null){
             web.getSettings().setBlockNetworkLoads(true);
             try{ServiceWorkerController.getInstance().getServiceWorkerWebSettings().setBlockNetworkLoads(true);}catch(RuntimeException ignored){}
@@ -332,6 +453,20 @@ public final class MainActivity extends Activity implements ExtractorUi.Actions 
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
+        if(request==EXPORT_SCRIPTS){
+            final File archive=scriptArchive;scriptArchive=null;
+            if(archive==null){notice("ZIP temporário indisponível. Reconecte e tente novamente.");return;}
+            if(result!=RESULT_OK||data==null||data.getData()==null){archive.delete();updateActions();return;}
+            final Uri destination=data.getData();scriptsBusy=true;updateActions();
+            new Thread(()->{
+                try(InputStream in=new FileInputStream(archive);OutputStream out=getContentResolver().openOutputStream(destination,"w")){
+                    if(out==null)throw new IllegalStateException();
+                    byte[] block=new byte[8192];int n;while((n=in.read(block))!=-1)out.write(block,0,n);out.flush();
+                    notice("ZIP salvo. Revise os scripts antes de compartilhar.");
+                }catch(Exception error){notice("Não foi possível salvar o ZIP.");}
+                finally{archive.delete();main.post(()->{scriptsBusy=false;if(!destroyed)updateActions();});}
+            },"bifrost-copy-scripts").start();return;
+        }
         if(request!=EXPORT)return;
         String pending=exportData;exportData=null;
         final String report=pending;
@@ -368,7 +503,7 @@ public final class MainActivity extends Activity implements ExtractorUi.Actions 
     @Override protected void onDestroy(){
         destroyed=true; main.removeCallbacksAndMessages(null);disconnect(null);
         if(web!=null){web.destroy();web=null;}
-        records.clear();super.onDestroy();
+        discardScriptArchive();records.clear();super.onDestroy();
     }
 }
 
