@@ -1,0 +1,29 @@
+{
+  "profileVersion": 1,
+  "model": "W6-1500",
+  "brand": "Intelbras",
+  "firmwareVersion": null,
+  "hardwareRevision": null,
+  "compatibility": "Modelo identificado e comportamento dos scripts reais observados; não extrapolar para outras revisões sem conferir rotas, seletores e schema em tempo de execução. Não pressupor firmware numérico.",
+  "expectedFlow": ["detect", "factory-or-login", "pppoe", "remote-if-authorized", "channel", "wifi-nonactive-band", "wifi-active-band-last", "verify"],
+  "observed": {
+    "wizard": ["PUT /api/v1/system/0", "PUT /api/v1/wireless/wlan1", "PUT /api/v1/wireless/wlan0", "PUT /api/v1/easymesh/~", "PUT /api/v1/user/~", "PUT /api/v1/device/0", "POST /api/v1/action", "POST /api/v1/action"],
+    "pppoe": ["PUT /api/v1/wan/~", "PUT /api/v1/pppoe/~", "POST /api/v1/action"],
+    "remote": ["PUT /api/v1/remote_web_access/~", "POST /api/v1/action"],
+    "channel24": ["PUT /api/v1/radio/radio0", "POST /api/v1/action"],
+    "wirelessSplit": ["PUT /api/v1/band_steering/~", "PUT /api/v1/wireless/wlan1", "PUT /api/v1/wireless/wlan0", "POST /api/v1/action"]
+  },
+  "preset": {
+    "pppoe": { "credentials": "user-input-only", "authenticationRequiredForSavedStatus": false },
+    "wifi24": { "channel": 6 },
+    "wifi": { "separateBands": true, "credentials": "user-input-only" },
+    "remote": { "requiresOperatorAuthorization": true, "enabled": true, "port": 8080, "https_enable": true, "https_port": 8443, "enable_ip_range": false, "ipv6Enabled": false, "pingWan": true, "preserveUnspecifiedFields": true }
+  },
+  "evidence": {
+    "httpAckMeans": "Transporte aceitou operação; não comprova persistência.",
+    "verificationRequired": ["PPPoE modo e login; não guardar senha no log", "Wi-Fi SSIDs, segurança e senha conforme possível sem exibir", "canal configurado 6 na banda 2.4GHz", "preset remoto exato", "separação das bandas"],
+    "pendingIfDisconnectedBeforeReadback": true,
+    "noBlindRetries": true,
+    "noFalseSuccess": true
+  }
+}

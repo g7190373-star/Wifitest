@@ -1,0 +1,1565 @@
+{
+  "source": "Relatório estrutural maior (2): somente paths e tipos dos campos, sem payloads ou valores.",
+  "model": "W6-1500",
+  "firmware": null,
+  "hardwareRevision": null,
+  "assetHashes": [
+    {
+      "path": "static/js/2.f5ff8778.chunk.js",
+      "sha256": "0c90fadcc1f29ccc84e0acd37216849503b0c41221c0c8522ad02023afffacfb"
+    },
+    {
+      "path": "static/js/main.a7922d41.chunk.js",
+      "sha256": "d4cd05b55004be67a0e558aa3e375ef31ee8ad8fcc1f7a34f3b2dc57219efc9a"
+    }
+  ],
+  "eventCount": 1368,
+  "truncated": false,
+  "httpStatusCounts": {
+    "200": 454,
+    "401": 42,
+    "0": 71
+  },
+  "writes": [
+    {
+      "at": 43,
+      "document": [
+        1,
+        1
+      ],
+      "method": "POST",
+      "path": "/api/v1/session",
+      "route": "/wizard",
+      "schema": [
+        {
+          "path": [],
+          "type": "object"
+        },
+        {
+          "path": [
+            "username"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "password"
+          ],
+          "type": "string"
+        }
+      ],
+      "status": 200,
+      "responseAt": 44,
+      "ack": true
+    },
+    {
+      "at": 58,
+      "document": [
+        1,
+        1
+      ],
+      "method": "POST",
+      "path": "/api/v1/action",
+      "route": "/wizard",
+      "schema": [
+        {
+          "path": [],
+          "type": "object"
+        },
+        {
+          "path": [
+            "actionID"
+          ],
+          "type": "number"
+        }
+      ],
+      "status": 200,
+      "responseAt": 59,
+      "ack": true
+    },
+    {
+      "at": 60,
+      "document": [
+        1,
+        1
+      ],
+      "method": "POST",
+      "path": "/api/v1/session",
+      "route": "/wizard",
+      "schema": [
+        {
+          "path": [],
+          "type": "object"
+        },
+        {
+          "path": [
+            "username"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "password"
+          ],
+          "type": "string"
+        }
+      ],
+      "status": null,
+      "responseAt": null,
+      "ack": false
+    },
+    {
+      "at": 62,
+      "document": [
+        1,
+        1
+      ],
+      "method": "POST",
+      "path": "/api/v1/session",
+      "route": "/wizard",
+      "schema": [
+        {
+          "path": [],
+          "type": "object"
+        },
+        {
+          "path": [
+            "username"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "password"
+          ],
+          "type": "string"
+        }
+      ],
+      "status": 200,
+      "responseAt": 63,
+      "ack": true
+    },
+    {
+      "at": 162,
+      "document": [
+        1,
+        1
+      ],
+      "method": "PUT",
+      "path": "/api/v1/system/0",
+      "route": "/wizard/confirm",
+      "schema": [
+        {
+          "path": [],
+          "type": "object"
+        },
+        {
+          "path": [
+            "dmz"
+          ],
+          "type": "object"
+        },
+        {
+          "path": [
+            "dmz",
+            "enabled"
+          ],
+          "type": "boolean"
+        },
+        {
+          "path": [
+            "dmz",
+            "ip4"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "id"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "ipv6"
+          ],
+          "type": "object"
+        },
+        {
+          "path": [
+            "ipv6",
+            "enabled"
+          ],
+          "type": "boolean"
+        },
+        {
+          "path": [
+            "limited_user_enabled"
+          ],
+          "type": "boolean"
+        },
+        {
+          "path": [
+            "operationMode"
+          ],
+          "type": "number"
+        },
+        {
+          "path": [
+            "sip_alg"
+          ],
+          "type": "boolean"
+        },
+        {
+          "path": [
+            "upnp"
+          ],
+          "type": "boolean"
+        },
+        {
+          "path": [
+            "upnp_wan_if"
+          ],
+          "type": "string"
+        }
+      ],
+      "status": 200,
+      "responseAt": 163,
+      "ack": true
+    },
+    {
+      "at": 164,
+      "document": [
+        1,
+        1
+      ],
+      "method": "PUT",
+      "path": "/api/v1/wireless/wlan1",
+      "route": "/wizard/confirm",
+      "schema": [
+        {
+          "path": [],
+          "type": "object"
+        },
+        {
+          "path": [
+            "mode"
+          ],
+          "type": "number"
+        },
+        {
+          "path": [
+            "enabled"
+          ],
+          "type": "boolean"
+        },
+        {
+          "path": [
+            "id"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "ieee_std"
+          ],
+          "type": "number"
+        },
+        {
+          "path": [
+            "interfaceID"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "radioID"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "broadcast"
+          ],
+          "type": "boolean"
+        },
+        {
+          "path": [
+            "ssid"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "bssid"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "cipher"
+          ],
+          "type": "number"
+        },
+        {
+          "path": [
+            "crypto"
+          ],
+          "type": "number"
+        },
+        {
+          "path": [
+            "key"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "wps"
+          ],
+          "type": "boolean"
+        },
+        {
+          "path": [
+            "isRoot"
+          ],
+          "type": "boolean"
+        },
+        {
+          "path": [
+            "client_mode_rssi"
+          ],
+          "type": "number"
+        },
+        {
+          "path": [
+            "guest_network"
+          ],
+          "type": "boolean"
+        }
+      ],
+      "status": 200,
+      "responseAt": 167,
+      "ack": true
+    },
+    {
+      "at": 168,
+      "document": [
+        1,
+        1
+      ],
+      "method": "PUT",
+      "path": "/api/v1/wireless/wlan0",
+      "route": "/wizard/confirm",
+      "schema": [
+        {
+          "path": [],
+          "type": "object"
+        },
+        {
+          "path": [
+            "mode"
+          ],
+          "type": "number"
+        },
+        {
+          "path": [
+            "enabled"
+          ],
+          "type": "boolean"
+        },
+        {
+          "path": [
+            "id"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "ieee_std"
+          ],
+          "type": "number"
+        },
+        {
+          "path": [
+            "interfaceID"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "radioID"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "broadcast"
+          ],
+          "type": "boolean"
+        },
+        {
+          "path": [
+            "ssid"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "bssid"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "cipher"
+          ],
+          "type": "number"
+        },
+        {
+          "path": [
+            "crypto"
+          ],
+          "type": "number"
+        },
+        {
+          "path": [
+            "key"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "wps"
+          ],
+          "type": "boolean"
+        },
+        {
+          "path": [
+            "isRoot"
+          ],
+          "type": "boolean"
+        },
+        {
+          "path": [
+            "client_mode_rssi"
+          ],
+          "type": "number"
+        },
+        {
+          "path": [
+            "guest_network"
+          ],
+          "type": "boolean"
+        }
+      ],
+      "status": 200,
+      "responseAt": 169,
+      "ack": true
+    },
+    {
+      "at": 170,
+      "document": [
+        1,
+        1
+      ],
+      "method": "PUT",
+      "path": "/api/v1/easymesh/~",
+      "route": "/wizard/confirm",
+      "schema": [
+        {
+          "path": [],
+          "type": "object"
+        },
+        {
+          "path": [
+            "enabled"
+          ],
+          "type": "boolean"
+        },
+        {
+          "path": [
+            "controllerIp"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "backhaul_mac"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "backhaul_rssi"
+          ],
+          "type": "number"
+        },
+        {
+          "path": [
+            "type"
+          ],
+          "type": "number"
+        },
+        {
+          "path": [
+            "backhaul"
+          ],
+          "type": "number"
+        },
+        {
+          "path": [
+            "neighbors"
+          ],
+          "type": "array"
+        }
+      ],
+      "status": 200,
+      "responseAt": 171,
+      "ack": true
+    },
+    {
+      "at": 172,
+      "document": [
+        1,
+        1
+      ],
+      "method": "PUT",
+      "path": "/api/v1/user/~",
+      "route": "/wizard/confirm",
+      "schema": [
+        {
+          "path": [],
+          "type": "object"
+        },
+        {
+          "path": [
+            "id"
+          ],
+          "type": "number"
+        },
+        {
+          "path": [
+            "username"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "password"
+          ],
+          "type": "string"
+        }
+      ],
+      "status": 200,
+      "responseAt": 173,
+      "ack": true
+    },
+    {
+      "at": 174,
+      "document": [
+        1,
+        1
+      ],
+      "method": "PUT",
+      "path": "/api/v1/device/0",
+      "route": "/wizard/confirm",
+      "schema": [
+        {
+          "path": [],
+          "type": "object"
+        },
+        {
+          "path": [
+            "id"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "model"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "uptime"
+          ],
+          "type": "number"
+        },
+        {
+          "path": [
+            "fw_version"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "show_wizard"
+          ],
+          "type": "boolean"
+        },
+        {
+          "path": [
+            "login_enable"
+          ],
+          "type": "boolean"
+        },
+        {
+          "path": [
+            "alias"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "leds"
+          ],
+          "type": "boolean"
+        },
+        {
+          "path": [
+            "is_manageable"
+          ],
+          "type": "boolean"
+        },
+        {
+          "path": [
+            "~"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "tr069_enable"
+          ],
+          "type": "boolean"
+        }
+      ],
+      "status": 200,
+      "responseAt": 178,
+      "ack": true
+    },
+    {
+      "at": 175,
+      "document": [
+        1,
+        1
+      ],
+      "method": "POST",
+      "path": "/api/v1/action",
+      "route": "/wizard/confirm",
+      "schema": [
+        {
+          "path": [],
+          "type": "object"
+        },
+        {
+          "path": [
+            "actionID"
+          ],
+          "type": "number"
+        }
+      ],
+      "status": 200,
+      "responseAt": 180,
+      "ack": true
+    },
+    {
+      "at": 179,
+      "document": [
+        1,
+        1
+      ],
+      "method": "POST",
+      "path": "/api/v1/action",
+      "route": "/wizard/confirm",
+      "schema": [
+        {
+          "path": [],
+          "type": "object"
+        },
+        {
+          "path": [
+            "actionID"
+          ],
+          "type": "number"
+        }
+      ],
+      "status": 200,
+      "responseAt": 181,
+      "ack": true
+    },
+    {
+      "at": 227,
+      "document": [
+        2,
+        1
+      ],
+      "method": "POST",
+      "path": "/api/v1/session",
+      "route": "/login",
+      "schema": [
+        {
+          "path": [],
+          "type": "object"
+        },
+        {
+          "path": [
+            "username"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "password"
+          ],
+          "type": "string"
+        }
+      ],
+      "status": 200,
+      "responseAt": 228,
+      "ack": true
+    },
+    {
+      "at": 454,
+      "document": [
+        2,
+        2
+      ],
+      "method": "PUT",
+      "path": "/api/v1/remote_web_access/~",
+      "route": "/system/management/management",
+      "schema": [
+        {
+          "path": [],
+          "type": "object"
+        },
+        {
+          "path": [
+            "id"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "enabled"
+          ],
+          "type": "boolean"
+        },
+        {
+          "path": [
+            "port"
+          ],
+          "type": "number"
+        },
+        {
+          "path": [
+            "enable_ip_range"
+          ],
+          "type": "boolean"
+        },
+        {
+          "path": [
+            "rangeStart"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "rangeEnd"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "ipv6Enabled"
+          ],
+          "type": "boolean"
+        },
+        {
+          "path": [
+            "pingWan"
+          ],
+          "type": "boolean"
+        },
+        {
+          "path": [
+            "https_enable"
+          ],
+          "type": "boolean"
+        },
+        {
+          "path": [
+            "https_port"
+          ],
+          "type": "number"
+        }
+      ],
+      "status": 200,
+      "responseAt": 455,
+      "ack": true
+    },
+    {
+      "at": 456,
+      "document": [
+        2,
+        2
+      ],
+      "method": "POST",
+      "path": "/api/v1/action",
+      "route": "/system/management/management",
+      "schema": [
+        {
+          "path": [],
+          "type": "object"
+        },
+        {
+          "path": [
+            "actionID"
+          ],
+          "type": "number"
+        }
+      ],
+      "status": 200,
+      "responseAt": 457,
+      "ack": true
+    },
+    {
+      "at": 494,
+      "document": [
+        2,
+        2
+      ],
+      "method": "PUT",
+      "path": "/api/v1/band_steering/~",
+      "route": "/network/wifi/wlan1",
+      "schema": [
+        {
+          "path": [],
+          "type": "object"
+        },
+        {
+          "path": [
+            "enabled"
+          ],
+          "type": "boolean"
+        }
+      ],
+      "status": 200,
+      "responseAt": 495,
+      "ack": true
+    },
+    {
+      "at": 496,
+      "document": [
+        2,
+        2
+      ],
+      "method": "PUT",
+      "path": "/api/v1/wireless/wlan1",
+      "route": "/network/wifi/wlan1",
+      "schema": [
+        {
+          "path": [],
+          "type": "object"
+        },
+        {
+          "path": [
+            "mode"
+          ],
+          "type": "number"
+        },
+        {
+          "path": [
+            "enabled"
+          ],
+          "type": "boolean"
+        },
+        {
+          "path": [
+            "id"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "ieee_std"
+          ],
+          "type": "number"
+        },
+        {
+          "path": [
+            "interfaceID"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "radioID"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "broadcast"
+          ],
+          "type": "boolean"
+        },
+        {
+          "path": [
+            "ssid"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "bssid"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "cipher"
+          ],
+          "type": "number"
+        },
+        {
+          "path": [
+            "crypto"
+          ],
+          "type": "number"
+        },
+        {
+          "path": [
+            "key"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "wps"
+          ],
+          "type": "boolean"
+        },
+        {
+          "path": [
+            "isRoot"
+          ],
+          "type": "boolean"
+        },
+        {
+          "path": [
+            "client_mode_rssi"
+          ],
+          "type": "number"
+        },
+        {
+          "path": [
+            "guest_network"
+          ],
+          "type": "boolean"
+        }
+      ],
+      "status": 200,
+      "responseAt": 497,
+      "ack": true
+    },
+    {
+      "at": 498,
+      "document": [
+        2,
+        2
+      ],
+      "method": "PUT",
+      "path": "/api/v1/wireless/wlan0",
+      "route": "/network/wifi/wlan1",
+      "schema": [
+        {
+          "path": [],
+          "type": "object"
+        },
+        {
+          "path": [
+            "mode"
+          ],
+          "type": "number"
+        },
+        {
+          "path": [
+            "enabled"
+          ],
+          "type": "boolean"
+        },
+        {
+          "path": [
+            "id"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "ieee_std"
+          ],
+          "type": "number"
+        },
+        {
+          "path": [
+            "interfaceID"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "radioID"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "broadcast"
+          ],
+          "type": "boolean"
+        },
+        {
+          "path": [
+            "ssid"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "bssid"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "cipher"
+          ],
+          "type": "number"
+        },
+        {
+          "path": [
+            "crypto"
+          ],
+          "type": "number"
+        },
+        {
+          "path": [
+            "key"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "wps"
+          ],
+          "type": "boolean"
+        },
+        {
+          "path": [
+            "isRoot"
+          ],
+          "type": "boolean"
+        },
+        {
+          "path": [
+            "client_mode_rssi"
+          ],
+          "type": "number"
+        },
+        {
+          "path": [
+            "guest_network"
+          ],
+          "type": "boolean"
+        }
+      ],
+      "status": 200,
+      "responseAt": 499,
+      "ack": true
+    },
+    {
+      "at": 508,
+      "document": [
+        2,
+        2
+      ],
+      "method": "POST",
+      "path": "/api/v1/action",
+      "route": "/network/wifi",
+      "schema": [
+        {
+          "path": [],
+          "type": "object"
+        },
+        {
+          "path": [
+            "actionID"
+          ],
+          "type": "number"
+        }
+      ],
+      "status": 200,
+      "responseAt": 513,
+      "ack": true
+    },
+    {
+      "at": 571,
+      "document": [
+        3,
+        1
+      ],
+      "method": "POST",
+      "path": "/api/v1/session",
+      "route": "/login",
+      "schema": [
+        {
+          "path": [],
+          "type": "object"
+        },
+        {
+          "path": [
+            "username"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "password"
+          ],
+          "type": "string"
+        }
+      ],
+      "status": 200,
+      "responseAt": 572,
+      "ack": true
+    },
+    {
+      "at": 767,
+      "document": [
+        3,
+        2
+      ],
+      "method": "PUT",
+      "path": "/api/v1/radio/radio0",
+      "route": "/network/wifi/radio",
+      "schema": [
+        {
+          "path": [],
+          "type": "object"
+        },
+        {
+          "path": [
+            "id"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "enabled"
+          ],
+          "type": "boolean"
+        },
+        {
+          "path": [
+            "opMode"
+          ],
+          "type": "number"
+        },
+        {
+          "path": [
+            "frequency"
+          ],
+          "type": "number"
+        },
+        {
+          "path": [
+            "configuredChannel"
+          ],
+          "type": "number"
+        },
+        {
+          "path": [
+            "channel"
+          ],
+          "type": "number"
+        },
+        {
+          "path": [
+            "extension"
+          ],
+          "type": "number"
+        },
+        {
+          "path": [
+            "bandwidth"
+          ],
+          "type": "number"
+        },
+        {
+          "path": [
+            "mu_mimo"
+          ],
+          "type": "boolean"
+        },
+        {
+          "path": [
+            "beamforming"
+          ],
+          "type": "boolean"
+        },
+        {
+          "path": [
+            "ofdma"
+          ],
+          "type": "boolean"
+        },
+        {
+          "path": [
+            "twt"
+          ],
+          "type": "boolean"
+        },
+        {
+          "path": [
+            "power"
+          ],
+          "type": "number"
+        },
+        {
+          "path": [
+            "~"
+          ],
+          "type": "number"
+        }
+      ],
+      "status": 200,
+      "responseAt": 768,
+      "ack": true
+    },
+    {
+      "at": 769,
+      "document": [
+        3,
+        2
+      ],
+      "method": "POST",
+      "path": "/api/v1/action",
+      "route": "/network/wifi/radio",
+      "schema": [
+        {
+          "path": [],
+          "type": "object"
+        },
+        {
+          "path": [
+            "actionID"
+          ],
+          "type": "number"
+        }
+      ],
+      "status": 200,
+      "responseAt": 770,
+      "ack": true
+    },
+    {
+      "at": 851,
+      "document": [
+        5,
+        1
+      ],
+      "method": "POST",
+      "path": "/api/v1/session",
+      "route": "/login",
+      "schema": [
+        {
+          "path": [],
+          "type": "object"
+        },
+        {
+          "path": [
+            "username"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "password"
+          ],
+          "type": "string"
+        }
+      ],
+      "status": 200,
+      "responseAt": 852,
+      "ack": true
+    },
+    {
+      "at": 1068,
+      "document": [
+        5,
+        2
+      ],
+      "method": "PUT",
+      "path": "/api/v1/wan/~",
+      "route": "/network/wan/pppoe",
+      "schema": [
+        {
+          "path": [],
+          "type": "object"
+        },
+        {
+          "path": [
+            "id"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "interfaceID"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "mode"
+          ],
+          "type": "number"
+        },
+        {
+          "path": [
+            "address_mode_v6"
+          ],
+          "type": "number"
+        },
+        {
+          "path": [
+            "gateway"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "gateway_v6"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "dns_v4"
+          ],
+          "type": "object"
+        },
+        {
+          "path": [
+            "dns_v4",
+            "~"
+          ],
+          "type": "boolean"
+        },
+        {
+          "path": [
+            "dns_v4",
+            "~"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "dns_v6"
+          ],
+          "type": "object"
+        },
+        {
+          "path": [
+            "dns_v6",
+            "~"
+          ],
+          "type": "boolean"
+        },
+        {
+          "path": [
+            "dns_v6",
+            "~"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "clonedMac"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "napt_enable"
+          ],
+          "type": "boolean"
+        },
+        {
+          "path": [
+            "vlan_enable"
+          ],
+          "type": "boolean"
+        },
+        {
+          "path": [
+            "prefix_enable"
+          ],
+          "type": "boolean"
+        },
+        {
+          "path": [
+            "vlanID"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "multicast_vlanID"
+          ],
+          "type": "number"
+        },
+        {
+          "path": [
+            "~"
+          ],
+          "type": "boolean"
+        },
+        {
+          "path": [
+            "protocol"
+          ],
+          "type": "number"
+        },
+        {
+          "path": [
+            "connection_uptime"
+          ],
+          "type": "number"
+        }
+      ],
+      "status": 200,
+      "responseAt": 1069,
+      "ack": true
+    },
+    {
+      "at": 1070,
+      "document": [
+        5,
+        2
+      ],
+      "method": "PUT",
+      "path": "/api/v1/pppoe/~",
+      "route": "/network/wan/pppoe",
+      "schema": [
+        {
+          "path": [],
+          "type": "object"
+        },
+        {
+          "path": [
+            "id"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "interfaceID"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "username"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "password"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "service"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "server"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "mtu"
+          ],
+          "type": "number"
+        }
+      ],
+      "status": 200,
+      "responseAt": 1071,
+      "ack": true
+    },
+    {
+      "at": 1072,
+      "document": [
+        5,
+        2
+      ],
+      "method": "POST",
+      "path": "/api/v1/action",
+      "route": "/network/wan/pppoe",
+      "schema": [
+        {
+          "path": [],
+          "type": "object"
+        },
+        {
+          "path": [
+            "actionID"
+          ],
+          "type": "number"
+        }
+      ],
+      "status": 200,
+      "responseAt": 1073,
+      "ack": true
+    },
+    {
+      "at": 1173,
+      "document": [
+        8,
+        1
+      ],
+      "method": "POST",
+      "path": "/api/v1/session",
+      "route": "/login",
+      "schema": [
+        {
+          "path": [],
+          "type": "object"
+        },
+        {
+          "path": [
+            "username"
+          ],
+          "type": "string"
+        },
+        {
+          "path": [
+            "password"
+          ],
+          "type": "string"
+        }
+      ],
+      "status": 200,
+      "responseAt": 1174,
+      "ack": true
+    }
+  ]
+}
