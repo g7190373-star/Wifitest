@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "scope": "Intelbras Wi-Force W6-1500, Bifrost family API; capabilities must be verified on the exact local device and installed firmware",
+  "evidence": {
+    "openapi_url": "https://guiasmanuais.intelbras.com.br/bifrost/api_spec_bifrost/dist/bifrost_open_api.json",
+    "openapi_sha256": "215996fb7acbc0da35f7326e98ede090c8b985923c7fba6d85a6cee05487c72c",
+    "openapi_version": "3.0.0",
+    "api_version": "1.0",
+    "manual_url": "https://manual-bifrost.intelbras.com.br/bifrost_2.html",
+    "firmware_changelog_url": "https://manual-bifrost.intelbras.com.br/ChangeLogW6-1500.html",
+    "default_factory_gateway": "10.0.0.1",
+    "documented_api_path_prefix": "/api/v1",
+    "note": "General family spec examples include ONTs, not verified W6-1500 responses. The raw OpenAPI document has trailing commas, so strict JSON requires normalization."
+  },
+  "identity": {
+    "authorized_local_network_only": true,
+    "use_current_wifi_gateway": true,
+    "preferred_device_paths": ["/device/0", "/device"],
+    "required_exact_model": "W6-1500",
+    "required_firmware_field": "fw_version",
+    "do_not_infer_from": ["gateway alone", "SSID alone", "vendor MAC prefix alone", "shared Bifrost HTML title", "HTTP 200 alone"],
+    "on_mismatch_or_no_identity": "stop model-specific probes, retain sanitized passive diagnostics only",
+    "on_wizard": "capture authorized user completing the initial wizard; do not guess factory credentials"
+  },
+  "session": {
+    "documented": {
+      "method": "POST",
+      "path": "/session",
+      "request_keys": ["username", "password"],
+      "response_keys": ["token"],
+      "authorization": "Bearer JWT"
+    },
+    "policy": "Explicit user-provided credentials for one normal login only, volatile memory, no default passwords or attempts to bypass authentication, capture no values or auth headers"
+  },
+  "read_only_probes": [
+    {"path": "/device/0", "keys": ["id", "model", "uptime", "fw_version", "show_wizard", "login_enable", "alias", "leds", "is_manageable"], "export_value_only": ["model", "fw_version", "show_wizard", "login_enable"]},
+    {"path": "/device", "keys": ["id", "model", "uptime", "fw_version", "show_wizard", "login_enable", "alias", "leds", "is_manageable"], "export_value_only": ["model", "fw_version", "show_wizard", "login_enable"], "fallback_only": true},
+    {"path": "/status", "keys": ["has_internet", "wan_cable", "remotize_connected", "firmware_update", "wps_status"], "export_value_only": ["has_internet", "wan_cable", "remotize_connected", "firmware_update", "wps_status"]},
+    {"path": "/system/0", "keys": ["dmz", "id", "ipv6", "limited_user_enabled", "operationMode", "sip_alg", "upnp", "upnp_wan_if"], "export_value_only": ["operationMode"]},
+    {"path": "/system", "keys": ["dmz", "id", "ipv6", "limited_user_enabled", "operationMode", "sip_alg", "upnp", "upnp_wan_if"], "export_value_only": ["operationMode"], "fallback_only": true},
+    {"path": "/wan", "keys": ["id", "interfaceID", "mode", "address_mode_v6", "gateway", "gateway_v6", "dns_v4", "dns_v6", "clonedMac", "napt_enable", "vlan_enable", "prefix_enable", "vlanID", "multicast_vlanID", "protocol"], "export_value_only": ["mode", "address_mode_v6", "napt_enable", "vlan_enable", "prefix_enable", "protocol"]},
+    {"path": "/pppoe", "keys": ["id", "interfaceID", "username", "password", "service", "server", "mtu"], "export_value_only": ["mtu"], "never_export_value": ["username", "password", "service", "server"]},
+    {"path": "/wireless", "keys": ["mode", "enabled", "id", "ieee_std", "interface_id", "interfaceID", "radioID", "broadcast", "ssid", "bssid", "cypher", "cipher", "crypto", "key", "wps", "isRoot", "client_mode_rssi"], "export_value_only": ["mode", "enabled", "ieee_std", "radioID", "broadcast", "cypher", "cipher", "crypto", "wps", "isRoot"], "never_export_value": ["ssid", "bssid", "key"]},
+    {"path": "/radio", "keys": ["id", "enable", "enabled", "opMode", "frequency", "configuredChannel", "channel", "extension", "bandwidth", "mu_mimo", "beamforming", "ofdma", "twt", "power"], "export_value_only": ["id", "enable", "enabled", "opMode", "frequency", "configuredChannel", "channel", "extension", "bandwidth", "mu_mimo", "beamforming", "ofdma", "twt", "power"]},
+    {"path": "/radio/radio0", "keys": ["id", "enable", "enabled", "opMode", "frequency", "configuredChannel", "channel", "extension", "bandwidth", "mu_mimo", "beamforming", "ofdma", "twt", "power"], "export_value_only": ["id", "enable", "enabled", "opMode", "frequency", "configuredChannel", "channel", "extension", "bandwidth", "mu_mimo", "beamforming", "ofdma", "twt", "power"], "optional": true},
+    {"path": "/remote_web_access", "keys": ["id", "enabled", "port", "enable_ip_range", "rangeStart", "rangeEnd", "ipv6Enabled", "pingWan"], "export_value_only": ["enabled", "port", "enable_ip_range", "ipv6Enabled", "pingWan"], "never_export_value": ["rangeStart", "rangeEnd"]},
+    {"path": "/lan", "keys": ["interfaceID", "gateway"], "export_value_only": []},
+    {"path": "/interface", "keys": ["id", "ip4", "ip6_count", "ip6_list", "mac", "mtu", "netmask", "running"], "export_value_only": ["mtu", "running"], "never_export_value": ["ip4", "ip6_list", "mac", "netmask"]},
+    {"path": "/easymesh", "keys": ["enabled", "controllerIp", "backhaul_mac", "backhaul_rssi", "type", "backhaul", "syncing", "neighbors"], "export_value_only": ["enabled", "type", "backhaul", "syncing"], "never_export_value": ["controllerIp", "backhaul_mac", "neighbors"], "optional": true}
+  ],
+  "ambiguous_documented_paths": [{"path_as_printed": "band_steering", "issue": "The official OpenAPI omits the leading slash; do not assume route correction without observation", "keys": ["enabled"]}],
+  "never_active_probe": [
+    "/action/update",
+    "/config",
+    "/backup_restore",
+    "/admin_password",
+    "/user",
+    "/user/admin",
+    "/custom_default_config/0",
+    "/http_request",
+    "/upgrade_by_file",
+    "/connected_device/"
+  ],
+  "capture_only": {
+    "methods": ["POST", "PUT", "PATCH", "DELETE"],
+    "trigger": "User deliberately performs an authorized configuration on lab router",
+    "record": ["sanitized local origin class", "relative path with identifiers anonymized", "method", "query parameter names (not values)", "request content-type", "request field path and data type", "response HTTP status", "response field path and data type", "elapsed time", "page/stage label", "order", "safe before/after readback match booleans", "whether local wifi link disconnected"],
+    "do_not_record_values": ["credentials", "tokens", "cookies", "authorization headers", "cryptographic key material", "password ciphertext", "PPPoE username", "SSID", "serial number", "MAC", "customer IP addresses", "URL parameter values"],
+    "never_replay_automatically": true
+  }
+}

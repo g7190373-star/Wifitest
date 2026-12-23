@@ -77,7 +77,7 @@ public final class ExtractorUi {
         back.setContentDescription("Voltar");back.setFocusable(true);back.setOnClickListener(v->actions.onBack());
         header.addView(back,new LinearLayout.LayoutParams(dp(48),dp(48)));
         LinearLayout name=column();name.setPadding(dp(12),0,0,0);
-        name.addView(text("Bifrost Extractor",21,Color.WHITE,true),new LinearLayout.LayoutParams(-1,-2));
+        name.addView(text("Bifrost Extractor 2",21,Color.WHITE,true),new LinearLayout.LayoutParams(-1,-2));
         TextView subtitle=text("Mapeamento de painel local",12,0xffb6cbea,false);
         if(!wideShort)add(name,subtitle,4);
         header.addView(name,new LinearLayout.LayoutParams(0,-2,1));
@@ -112,7 +112,7 @@ public final class ExtractorUi {
         footer.setPadding(dp(12),dp(9),dp(12),dp(8));
         boolean stacked=wideShort||config.screenWidthDp<390||config.fontScale>1.2f;
         connect=action("Conectar","Conectar ao painel local",true,false,()->actions.onConnect());
-        map=action("Mapear tela","Registrar a estrutura da tela atual, sem valores dos campos",false,false,()->actions.onMapScreen());
+        map=action("Mapear tela","Registrar a estrutura e opções técnicas permitidas",false,false,()->actions.onMapScreen());
         export=action("Exportar","Exportar os dados estruturais da captura",false,false,()->actions.onExport());
         clear=action("Limpar","Limpar a captura registrada",false,true,()->actions.onClear());
         LinearLayout first=new LinearLayout(a);
@@ -123,7 +123,7 @@ public final class ExtractorUi {
             addAction(first,connect,0);addAction(first,map,6);addAction(first,export,6);addAction(first,clear,6);
             footer.addView(first,new LinearLayout.LayoutParams(-1,-2));
         }
-        TextView privacy=text("Somente equipamentos autorizados. A coleta é estrutural: não altera configurações nem exporta senhas ou valores de formulário.",11.5f,muted,false);
+        TextView privacy=text("Somente equipamentos autorizados. Coleta técnica local até limpar; não altera configurações ou exporta credenciais.",11.5f,muted,false);
         privacy.setGravity(Gravity.CENTER);privacy.setLineSpacing(dp(2),1f);add(footer,privacy,9);
         // Landscape: move tools into a scrollable side column rather than consuming
         // most of the scarce vertical space. The panel gets the remaining width.
@@ -273,3 +273,4 @@ public final class ExtractorUi {
         }
     }
 }
+

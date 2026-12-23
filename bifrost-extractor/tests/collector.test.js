@@ -248,7 +248,7 @@ function privateReport(h) {
     await test('response body size/concurrency bounded, non-JSON content not cloned',async()=>{
         const h=harness();
         // Oversized data is discarded; metadata retained.
-        const big=h.makeResponse({body:'{"data":"'+SECRET.repeat(2000)+'"}'});
+        const big=h.makeResponse({body:'{"data":"'+SECRET.repeat(10000)+'"}'});
         h.fetchQueue.push(big);await h.sandbox.fetch('/api/status');
         h.fetchQueue.push(h.makeResponse({mime:'text/html',body:'<html>'+SECRET+'</html>'}));
         await h.sandbox.fetch('/api/status');
@@ -274,32 +274,57 @@ function privateReport(h) {
         h.fetchQueue.push(h.makeResponse({body:raw}));
         await h.sandbox.fetch('/api/config',{method:'POST',body:raw});await sleep(30);
         for(const e of [...h.types('request'),...h.types('response')]){
-            assert.equal(e.schema.truncated,true);assert(e.schema.fields.length<=80);assert(e.schema.fields.every(x=>x.path.length<=5));
+            assert.equal(e.schema.truncated,true);assert(e.schema.fields.length<=160);assert(e.schema.fields.every(x=>x.path.length<=8));
         }
         privateReport(h);
     });
 
     await test('event cap, monotonic sequence and terminal limit; no additional capture',()=>{
         const h=harness();
-        for(let i=0;i<1200;i++)h.sandbox.history.pushState({},'', '/#/wizard');
-        assert.equal(h.events.length,1000);assert.equal(h.events.at(-1).type,'limit');assert.equal(h.events.at(-1).reason,'event_limit');
+        for(let i=0;i<4200;i++)h.sandbox.history.pushState({},'', '/#/wizard');
+        assert.equal(h.events.length,4000);assert.equal(h.events.at(-1).type,'limit');assert.equal(h.events.at(-1).reason,'event_limit');
         assert(h.events.every((e,i)=>e.seq===i+1&&Number.isInteger(e.ms)&&e.ms>=0&&e.ms<=86400000));
         assert.equal(h.sandbox.__bifrostCollector.snapshot(),false);
         privateReport(h);
     });
 
-    await test('snapshot/item/event byte budgets; total report at most 512 KiB',()=>{
+    await test('snapshot/item/event byte budgets; total report at most 3 MiB',()=>{
         const dom=Array.from({length:200},(_,i)=>({localName:'input',form:null,
             getAttribute:k=>k==='id'?'pc-login-password':k==='name'?'password':k==='type'?'password':'',
             hasAttribute:()=>false}));
         const h=harness({dom});
         for(let i=0;i<300;i++)h.sandbox.__bifrostCollector.snapshot();
         assert.equal(h.events.at(-1).type,'limit');assert.equal(h.events.at(-1).reason,'byte_limit');
-        assert(h.types('snapshot').every(e=>e.items.length<=120&&e.truncated&&Buffer.byteLength(JSON.stringify(e))<=24*1024));
-        assert(h.events.reduce((n,e)=>n+Buffer.byteLength(JSON.stringify(e)),0)<=512*1024);
+        assert(h.types('snapshot').every(e=>e.items.length<=240&&e.truncated&&Buffer.byteLength(JSON.stringify(e))<=24*1024));
+        assert(h.events.reduce((n,e)=>n+Buffer.byteLength(JSON.stringify(e)),0)<=3*1024*1024);
         privateReport(h);
     });
 
+    await test('V2 exact Bifrost paths, field names and limited hints; credential canaries omitted',async()=>{
+        const h=harness();
+        const body=JSON.stringify({model:'W6-1500',fw_version:'1.33.19.377637',actionID:5,radioID:1,configuredChannel:6,mode:'pppoe',username:SECRET,ssid:SECRET,password:SECRET,remote_web_access:{enabled:true,rangeStart:SECRET}});
+        h.fetchQueue.push(h.makeResponse({url:ROOT+'/api/v1/device/0',body}));
+        await h.sandbox.fetch('/api/v1/device/0'); await sleep(40);
+        const res=h.types('response')[0]; assert.equal(res.path,'/api/v1/device/0');
+        for(const [name,value] of [['actionID',5],['radioID',1],['configuredChannel',6],['mode','pppoe']]) assert(res.schema.fields.some(f=>f.path[0]===name&&f.hint===value));
+        assert(res.schema.fields.some(f=>f.path.join('/')==='remote_web_access/enabled'&&f.hint===true));
+        assert(h.types('firmware').some(f=>f.version==='1.33.19.377637'));
+        privateReport(h);
+    });
+    await test('V2 JSON Request clone preserves original, captures sensitive names without values',async()=>{
+        const h=harness(), req=new Request(ROOT+'/api/v1/action/update',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({actionID:5,password:SECRET})});
+        h.fetchQueue.push(h.makeResponse({url:ROOT+'/api/v1/action/update',body:'{"success":true}'}));
+        const promise=h.sandbox.fetch(req);assert.equal(promise,h.lastPromise());await promise;await sleep(50);
+        assert.equal(req.bodyUsed,false);const e=h.types('request')[0];assert(e.schema.fields.some(f=>f.path[0]==='actionID'&&f.hint===5));
+        assert(e.schema.fields.some(f=>f.path[0]==='password'&&!Object.hasOwn(f,'hint')));privateReport(h);
+    });
+    await test('V2 safe channel options and checked controls',()=>{
+        const opts={localName:'select',form:null,getAttribute:k=>k==='name'?'channel':null,hasAttribute:()=>false,options:[{value:'1'},{value:'6'},{value:'11'},{value:SECRET}]};
+        const check={localName:'input',form:null,getAttribute:k=>k==='name'?'enabled':k==='type'?'checkbox':null,hasAttribute:()=>false,checked:true};
+        const h=harness({dom:[opts,check]});const items=h.types('snapshot')[0].items;
+        assert.deepEqual(items[0].options,[1,6,11]);assert.equal(items[1].checked,true);privateReport(h);
+    });
     console.log(`${passed} passed, ${failed} failed`);
     process.exitCode=failed?1:0;
 })();
+

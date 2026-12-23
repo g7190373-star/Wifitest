@@ -23,14 +23,14 @@
         ? performance.now.bind(performance) : Date.now;
     const started = now();
 
-    const EVENT_LIMIT = 1000;
-    const TOTAL_BYTES = 512 * 1024;
+    const EVENT_LIMIT = 4000;
+    const TOTAL_BYTES = 3 * 1024 * 1024;
     const EVENT_BYTES = 24 * 1024;
-    const BODY_BYTES = 32 * 1024;
-    const FIELDS = 80;
-    const DEPTH = 5;
-    const DOM_LIMIT = 120;
-    const ARRAY_SAMPLE = 3;
+    const BODY_BYTES = 128 * 1024;
+    const FIELDS = 160;
+    const DEPTH = 8;
+    const DOM_LIMIT = 240;
+    const ARRAY_SAMPLE = 8;
     const PATH_SEGMENTS = 12;
     const CLONE_READ_LIMIT = 4;
     let activeCloneReads = 0;
@@ -78,7 +78,8 @@
         'role logintype loginstep step validation verify verification verified available unavailable max min length listdata ' +
         'authstatus authresult internetwizard wan_internet_account_ctrl wan_internet_password_ctrl ' +
         'radio0 radio1 wlan0 wlan1 wifi0 wifi1 previous netmask band_steering remote_web_access easymesh inmesh routermode connexion ' +
-        'wan_lan_list wan_service_type global_routing network_status global routing connected_device interface_statistics acl_config acl_capability capability'
+        'wan_lan_list wan_service_type global_routing network_status global routing connected_device interface_statistics acl_config acl_capability capability ' +
+        'actionid address_mode_v6 aes alias auto backhaul backhaul_mac backhaul_rssi bandwidth beamforming broadcast bssid channel cipher client_mode_rssi clonedmac configuredchannel controllerip crypto cypher device dhcp dmz dns_v4 dns_v6 easymesh enable enable_ip_range enabled ethernet extension firmware_update frequency fw_version gateway gateway_v6 has_internet id ieee_std interface interface_id interfaceid ip4 ip6_count ip6_list ipv6 ipv6enabled is_manageable isroot key lan leds limited_user_enabled login_enable mac mode model mtu mu_mimo multicast_vlanid napt_enable neighbors netmask ofdma operationmode opmode password pingwan port power pppoe prefix_enable protocol radio radio0 radioid rangeend rangestart remote_web_access remotize_connected running server service session show_wizard sip_alg ssid static status syncing system sytem tkip twt type upnp upnp_wan_if uptime username vlan_enable vlanid wan wan_cable wireless wpa-psk wpa2 wpa2-psk wpa3 wpa3-sae wps wps_status'
     ).split(/\s+/).filter(Boolean));
 
     function atom(input) {
@@ -93,6 +94,7 @@
 
     function safePath(pathname) {
         if (typeof pathname !== 'string' || pathname.charAt(0) !== '/') return '/';
+        if (/^\/(?:api\/v1\/)?(?:device|system)\/0$/.test(pathname)) return pathname;
         const pieces = pathname.split('/').slice(1);
         if (pieces.length === 1 && pieces[0] === '') return '/';
         const result = [];
@@ -188,20 +190,41 @@
         return ['object', 'string', 'number', 'boolean'].includes(t) ? t : 'unknown';
     }
 
+    // Only documented non-secret controls may retain a small semantic scalar.
+    const BOOL_HINTS = new Set('enable enabled disable disabled active success ok connected broadcast isroot wps show_wizard login_enable has_internet wan_cable remotize_connected running napt_enable vlan_enable prefix_enable ipv6enabled pingwan enable_ip_range syncing mu_mimo beamforming ofdma twt'.split(' '));
+    const ENUM_HINTS = new Set('mode operationmode opmode protocol frequency frequencyband band security authmode authenticationmode encryption cipher cypher crypto ieee_std extension type'.split(' '));
+    const ENUM_VALUES = new Set('pppoe dhcp static bridge auto automatic router repeater ap accesspoint wireless ethernet wpa wpa2 wpa3 wpa-psk wpa2-psk wpa3-sae wpa2/wpa3 aes tkip none 2.4ghz 5ghz 2.4g 5g 2g'.split(' '));
+    function hintOf(key, value) {
+        const k = String(key || '').toLowerCase();
+        if (typeof value === 'boolean' && BOOL_HINTS.has(k)) return value;
+        if (typeof value === 'number' && Number.isInteger(value)) {
+            if (['channel','configuredchannel'].includes(k) && value >= 0 && value <= 196) return value;
+            if (['bandwidth','channelwidth'].includes(k) && [20,40,80,160].includes(value)) return value;
+            if (['frequency','radioid'].includes(k) && [0,1].includes(value)) return value;
+            if (k === 'actionid' && value >= 0 && value <= 255) return value;
+            if (['mode','operationmode','opmode','protocol','crypto','cipher','cypher'].includes(k) && value >= 0 && value <= 32) return value;
+            if (['code','errorcode','resultcode','status'].includes(k) && [0,1,2,200,400,401,403,500].includes(value)) return value;
+        }
+        if (typeof value === 'string' && ENUM_HINTS.has(k) && ENUM_VALUES.has(value.toLowerCase())) return value.toLowerCase();
+        return undefined;
+    }
     function jsonSchema(value) {
         const fields = [], seen = new Set();
         let truncated = false, visits = 0;
-        function add(path, type) {
-            const signature = stringify([path, type]);
+        function add(path, type, value) {
+            const hint = hintOf(path[path.length - 1], value);
+            const signature = stringify([path, type, hint]);
             if (seen.has(signature)) return;
             if (fields.length >= FIELDS) { truncated = true; return; }
             seen.add(signature);
-            fields.push({path: path.slice(), type});
+            const field = {path: path.slice(), type};
+            if (hint !== undefined) field.hint = hint;
+            fields.push(field);
         }
         function walk(value, path, depth) {
-            if (++visits > 200 || fields.length >= FIELDS) { truncated = true; return; }
+            if (++visits > 600 || fields.length >= FIELDS) { truncated = true; return; }
             const type = nodeType(value);
-            add(path, type);
+            add(path, type, value);
             if (type !== 'object' && type !== 'array') return;
             if (depth >= DEPTH) { truncated = true; return; }
             if (type === 'array') {
@@ -213,7 +236,7 @@
             let count = 0;
             for (const key in value) {
                 if (!own.call(value, key)) continue;
-                if (++count > 24 || fields.length >= FIELDS || visits > 200) { truncated = true; break; }
+                if (++count > 80 || fields.length >= FIELDS || visits > 600) { truncated = true; break; }
                 walk(dataProperty(value, key), path.concat(atom(key) || REDACTED), depth + 1);
             }
         }
@@ -231,10 +254,11 @@
                 const key = atom(entry[0]) || REDACTED;
                 // Inspect type, never files' names/bytes or any string values.
                 const type = typeof entry[1] === 'string' ? 'string' : 'file';
-                const signature = key + ':' + type;
+                const hint = type === 'string' ? hintOf(key, entry[1]) : undefined;
+                const signature = key + ':' + type + ':' + String(hint);
                 if (seen.has(signature)) continue;
                 seen.add(signature);
-                fields.push({path: [key], type});
+                const field = {path: [key], type}; if (hint !== undefined) field.hint = hint; fields.push(field);
             }
         } catch (_) { truncated = true; }
         return schema('form', fields, truncated);
@@ -285,7 +309,7 @@
         const parts = path.toLowerCase().split('/');
         if (!parts.some(p => p === 'device' || p === 'system' || p === 'status')) return;
         let model = '', version = '', conflictModel = false, conflictVersion = false, visits = 0;
-        const versionPattern = /^\d{1,3}\.\d{1,3}\.\d{1,3}$/;
+        const versionPattern = /^\d{1,3}\.\d{1,3}\.\d{1,3}(?:\.\d{1,8})?$/;
         const clean = key => typeof key === 'string' ? key.toLowerCase().replace(/[-_.]/g, '') : '';
         function walk(node, context, depth) {
             if (node == null || typeof node !== 'object' || depth > DEPTH || ++visits > 120) return;
@@ -296,7 +320,7 @@
             let count = 0;
             for (const k in node) {
                 if (!own.call(node, k)) continue;
-                if (++count > 24 || visits > 120) break;
+                if (++count > 80 || visits > 120) break;
                 const key = clean(k), val = dataProperty(node, k);
                 if (['model','modelname','devicemodel','productmodel'].includes(key) && typeof val === 'string') {
                     if (val === 'W6-1500') model = val;
@@ -396,9 +420,14 @@
             const m = dataProperty(init, 'method');
             if (typeof m === 'string') method = m;
             const body = dataProperty(init, 'body');
-            return {id: ++requestId, transport: 'fetch', method: methodOf(method), path,
+            const meta = {id: ++requestId, transport: 'fetch', method: methodOf(method), path,
                 schema: body !== undefined ? requestSchema(body)
                     : request && !['GET','HEAD'].includes(methodOf(method)) ? schema('unsupported') : schema('none')};
+            // A Request object may already carry a JSON/form body. Clone, never consume original.
+            let detail = null;
+            if (request && body === undefined && !['GET','HEAD'].includes(meta.method) && contentKind(mediaHeader(input.headers)))
+                detail = readBoundedResponse(input, mediaHeader(input.headers));
+            return {meta, detail};
         } catch (_) { return null; }
     }
 
@@ -406,13 +435,15 @@
         const original = window.fetch;
         window.fetch = function () {
             // Invoke with exactly the original arguments and this; return the original Promise.
+            let captured = null;
+            if (!limited) try { captured = fetchMetadata(arguments[0], arguments[1]); } catch (_) {}
             const promise = original.apply(this, arguments);
-            if (limited) return promise;
+            if (limited || !captured) return promise;
             try {
-                const meta = fetchMetadata(arguments[0], arguments[1]);
-                if (!meta) return promise;
-                emit('request', meta);
+                const {meta, detail} = captured;
+                const recorded = detail ? detail.then(result => { meta.schema = result.schema; emit('request', meta); }) : (emit('request', meta), Promise.resolve());
                 promise.then(async response => {
+                    await recorded;
                     // A same-origin request may redirect elsewhere. Never inspect external response metadata.
                     if (limited) return;
                     const path = pathOf(response.url);
@@ -423,7 +454,7 @@
                     const status = statusOf(response.status);
                     const result = await readBoundedResponse(response, mediaHeader(response.headers));
                     responseEvent(meta, path, status, 'completed', result);
-                }, () => { responseEvent(meta, meta.path, 0, 'error', null); }).catch(() => {});
+                }, async () => { await recorded; responseEvent(meta, meta.path, 0, 'error', null); }).catch(() => {});
             } catch (_) {}
             return promise;
         };
@@ -499,7 +530,12 @@
         };
     }
 
-    function nav(source) { emit('navigation', {path: safePath(location.pathname), route: routeOf(), source}); }
+    let snapshotTimer = null;
+    function queueSnapshot() {
+        if (snapshotTimer !== null) clearTimeout(snapshotTimer);
+        snapshotTimer = setTimeout(() => { snapshotTimer = null; snapshot(true); }, 550);
+    }
+    function nav(source) { emit('navigation', {path: safePath(location.pathname), route: routeOf(), source}); if (source !== 'submit') queueSnapshot(); }
     try {
         for (const method of ['pushState', 'replaceState']) {
             const original = history[method];
@@ -512,6 +548,7 @@
         }
         window.addEventListener('popstate', () => nav('popstate'));
         window.addEventListener('hashchange', () => nav('hashchange'));
+        document.addEventListener('submit', () => { nav('submit'); snapshot(); }, true);
     } catch (_) {}
 
     const TAGS = new Set(['input','select','textarea','form','button','label','a']);
@@ -524,7 +561,25 @@
     function boolAttr(el, name) {
         try { return el.hasAttribute(name); } catch (_) { return false; }
     }
-    function snapshot() {
+    const observedAssets = new Set();
+    function scanAssets() {
+        try {
+            const scripts = document.querySelectorAll('script[src]');
+            for (const el of scripts) {
+                if (el.localName !== 'script') continue;
+                const u = new URLClass(attr(el, 'src'), location.href);
+                if (u.origin !== origin || u.username || u.password) continue;
+                if (!/^\/(?:www\/)?static\/js\/[a-zA-Z0-9._-]+\.js$/.test(u.pathname)) continue;
+                if (observedAssets.has(u.pathname) || observedAssets.size >= 128) continue;
+                observedAssets.add(u.pathname);
+                const candidate = u.pathname.replace(/^\/www/, '');
+                const staticName = /^\/static\/js\/(?:main|runtime-main|[0-9]{1,4})\.[a-f0-9]{8,32}(?:\.chunk)?\.js$/i.test(candidate);
+                emit('asset', {kind:'script', path:staticName ? candidate : '/static/js/~.js'});
+            }
+        } catch (_) {}
+    }
+    let lastSnapshot = '';
+    function snapshot(automatic = false) {
         if (limited) return false;
         const items = [];
         let truncated = false;
@@ -544,31 +599,61 @@
                 let action = '';
                 if (tag === 'form') action = pathOf(attr(element, 'action') || location.href) || '';
                 const labelFor = tag === 'label' ? atom(attr(element, 'for')) : '';
-                items.push({
+                const item = {
                     tag, id: atom(attr(element, 'id')), name: atom(attr(element, 'name')),
                     inputType: TYPES.has(rawType) ? rawType : '', role: ROLES.has(role) ? role : '',
                     form: formId, for: labelFor,
                     method: tag === 'form' ? methodOf(attr(element, 'method') || 'GET') : '',
                     action, required: boolAttr(element, 'required'), disabled: boolAttr(element, 'disabled'),
                     readOnly: boolAttr(element, 'readonly')
-                });
+                };
+                const known = item.name && item.name !== '~' ? item.name : item.id;
+                if (known && known !== '~' && (['checkbox','radio'].includes(rawType) || ['checkbox','radio','switch'].includes(role))) {
+                    try { const checked = element.checked; if (typeof checked === 'boolean') item.checked = checked; } catch (_) {}
+                }
+                if (tag === 'select' && known && known !== '~') {
+                    try {
+                        const options = [];
+                        for (const op of Array.from(element.options || []).slice(0,32)) {
+                            const value = op.value;
+                            let h = hintOf(known, value);
+                            if (h === undefined && /^\d{1,3}$/.test(value)) h = hintOf(known, Number(value));
+                            if (h !== undefined && !options.includes(h)) options.push(h);
+                        }
+                        if (options.length) item.options = options;
+                    } catch (_) {}
+                }
+                items.push(item);
                 // Deliberately no .value, checked, selected, textContent, innerText, labels' text,
                 // placeholders, titles, aria-label, autocomplete, dataset, class, option labels, etc.
             }
         } catch (_) { truncated = true; }
-        emit('snapshot', {path: safePath(location.pathname), route: routeOf(), items, truncated});
+        const signature = stringify([safePath(location.pathname),routeOf(),items,truncated]);
+        if (!automatic || signature !== lastSnapshot) {
+            emit('snapshot', {path: safePath(location.pathname), route: routeOf(), items, truncated});
+            lastSnapshot = signature;
+        }
+        scanAssets();
         return !limited;
     }
 
     try {
         Object.defineProperty(window, '__bifrostCollector', {
-            value: Object.freeze({snapshot}), configurable: false, writable: false
+            value: Object.freeze({snapshot: () => snapshot(false)}), configurable: false, writable: false
         });
     } catch (_) { return; }
     emit('ready', {path: safePath(location.pathname), route: routeOf(),
         mode: window.__bifrostMode === 'document-start' || window.__BIFROST_DOCUMENT_START === true ? 'document-start' : 'late'});
     try {
-        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', snapshot, {once: true});
-        else snapshot();
+        function initial() {
+            snapshot();
+            if (typeof MutationObserver === 'function' && document.documentElement) {
+                const observer = new MutationObserver(queueSnapshot);
+                observer.observe(document.documentElement, {childList:true, subtree:true, attributes:true, attributeFilter:['disabled','aria-checked','aria-expanded','type','role','name','id']});
+            }
+        }
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initial, {once: true});
+        else initial();
     } catch (_) {}
 }());
+

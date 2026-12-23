@@ -124,7 +124,7 @@ async function main(){
         assert(events.some(e=>e.type==='firmware'&&e.model==='W6-1500'&&e.version==='1.2.3'));
         verifyNoCanaries(events);
     });
-    replies.push(Promise.resolve(response(origin+'/api/status','x'.repeat(40000),200,'application/json',40000)));
+    replies.push(Promise.resolve(response(origin+'/api/status','x'.repeat(160000),200,'application/json',160000)));
     await box.fetch(origin+'/api/status');await delay(50);
     test('resposta grande não captura body',()=>{
         const resp=events.at(-1);assert(resp.type==='response'&&resp.schema.truncated===true);
@@ -134,12 +134,13 @@ async function main(){
         assert.strictEqual(box.history.pushState({},'',origin+'/x'),42);
         assert(events.at(-1).type==='navigation');verifyNoCanaries(events);
     });
-    for(let i=0;i<1500;i++) box.history.pushState({},'',origin+'/x'+i);
+    for(let i=0;i<4200;i++) box.history.pushState({},'',origin+'/x'+i);
     test('flood respeita limite de eventos/bytes',()=>{
-        assert(events.length<=1000);assert(events.some(e=>e.type==='limit'));
-        assert(events.reduce((n,x)=>n+JSON.stringify(x).length,0)<=512*1024);
+        assert(events.length<=4000);assert(events.some(e=>e.type==='limit'));
+        assert(events.reduce((n,x)=>n+JSON.stringify(x).length,0)<=3*1024*1024);
         verifyNoCanaries(events);
     });
     console.log('TOTAL:',checks+'/'+checks,'testes QA sintéticos aprovados');
 }
 main().catch(err=>{console.error('FAIL:',err.message);process.exitCode=1;});
+

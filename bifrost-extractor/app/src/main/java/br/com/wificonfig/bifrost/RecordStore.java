@@ -11,7 +11,7 @@ import java.util.Set;
 
 /** Rebuilds a strictly bounded, structural report; never persists untrusted JSON directly. */
 final class RecordStore {
-    private static final int MAX_EVENTS=2000, MAX_BYTES=1_200_000, MAX_EVENT_BYTES=24*1024;
+    private static final int MAX_EVENTS=6000, MAX_BYTES=5_000_000, MAX_EVENT_BYTES=24*1024;
     // Deliberately static vocabulary. No user-created values or arbitrary path segments.
     private static final Set<String> WORDS=new HashSet<>(Arrays.asList((
         "2.4g 2.4ghz 2g 2ghz 5g 5ghz 6g 6ghz access access_token account acl acl_capability acl_config acs action actions active add " +
@@ -54,7 +54,12 @@ final class RecordStore {
         "wireless wirelessbasic wirelesssecurity wirelesssettings wizard wlan wlan0 wlan1 wlanbasic wlancfg wlandbho wlanguidebasic " +
         "wlanintelligent wlanradio wlansecurity wlansettings wlantouch wpa wpa2 wpa2personal wpa2personalpwd wpa3 wpa3personal wps write " +
         "www").split(" ")));
-    private static final Set<String> EVENT=new HashSet<>(Arrays.asList("ready","navigation","request","response","snapshot","limit","firmware"));
+    private static final Set<String> EVENT=new HashSet<>(Arrays.asList("ready","navigation","request","response","snapshot","limit","firmware","asset"));
+    static {
+        // Exact technical keys drawn from the manufacturer's Bifrost OpenAPI.
+        WORDS.addAll(Arrays.asList(("action address_mode_v6 admin admin_password alias backhaul backhaul_mac backhaul_rssi backup_restore band_steering bandwidth beamforming broadcast bssid channel cipher client_mode_rssi clonedmac config configuredchannel connected_device controllerip crypto custom_default_config cypher device dmz dns_v4 dns_v6 easymesh enable enable_ip_range enabled extension firmware_update frequency fw_version gateway gateway_v6 has_internet http_request id ieee_std interface interface_id interfaceid ip4 ip6_count ip6_list ipv6 ipv6enabled is_manageable isroot key lan leds limited_user_enabled login_enable mac mode model mtu mu_mimo multicast_vlanid napt_enable neighbors netmask ofdma operationmode opmode password pingwan port power pppoe prefix_enable protocol radio radio0 radioid rangeend rangestart remote_web_access remotize_connected running server service show_wizard sip_alg ssid status syncing system token twt type update upgrade_by_file upnp upnp_wan_if uptime user username vlan_enable vlanid wan wan_cable wireless wps wps_status").split(" ")));
+    }
+    static { WORDS.addAll(Arrays.asList("actionid aes auto sytem tkip wpa-psk wpa2-psk wpa3-sae".split(" "))); }
     private final ArrayList<JSONObject> stored=new ArrayList<>();
     private long bytes=0;
     private boolean full=false;
@@ -64,6 +69,16 @@ final class RecordStore {
     synchronized void newSession(){session++;}
     synchronized void clear(){stored.clear();bytes=0;full=false;index=0;}
     synchronized JSONArray snapshot(){JSONArray a=new JSONArray();for(JSONObject e:stored)a.put(e);return a;}
+    synchronized void restore(JSONArray snapshot){
+        if(snapshot==null)return;
+        clear();session=0;
+        for(int i=0;i<Math.min(snapshot.length(),MAX_EVENTS);i++){
+            JSONObject saved=snapshot.optJSONObject(i);if(saved==null)continue;
+            int savedSession=number(saved,"session",0,1000000,session);
+            session=Math.max(session,savedSession);
+            accept(saved.toString());if(full)break;
+        }
+    }
     private static String str(JSONObject obj,String key){Object value=obj.opt(key);return value instanceof String?(String)value:"";}
     private static int number(JSONObject obj,String key,int min,int max,int fallback){
         Object value=obj.opt(key);if(!(value instanceof Number))return fallback;
@@ -85,6 +100,8 @@ final class RecordStore {
     static String path(String s){
         if(s.isEmpty())return "";
         if(s.length()>512||!s.startsWith("/")||s.contains("?")||s.contains("#")||s.contains("\\")||s.contains("%"))return "/~";
+        // A literal zero is documented for these singleton routes only; never export arbitrary identifiers.
+        if(s.matches("^/(?:api/v1/)?(?:device|system)/0/?$"))return s;
         StringBuilder out=new StringBuilder();String[] parts=s.split("/",-1);
         for(int i=1;i<parts.length&&i<=12;i++){
             out.append('/');
@@ -93,21 +110,86 @@ final class RecordStore {
         if(parts.length>13)out.append("/~");
         return out.length()==0?"/":out.toString();
     }
-    private static JSONObject schema(JSONObject raw) throws Exception{
+    private static String normalized(String value){return value.toLowerCase(Locale.ROOT).replaceAll("[-_.]","");}
+    private static final Set<String> BOOL_KEYS=new HashSet<>(Arrays.asList(
+        "enable","enabled","disable","disabled","active","inactive","success","ok","connected","showwizard","loginenable","hasinternet","wancable","remotizeconnected","firmwareupdate","wpsstatus","limiteduserenabled","sipalg","upnp","naptenable","vlanenable","prefixenable","broadcast","wps","isroot","mumimo","beamforming","ofdma","twt","enableiprange","ipv6enabled","pingwan","running","syncing","bandsteering","remoteaccess","remotemanagement","smartconnect","smartconn"));
+    private static final Set<String> ENUM_KEYS=new HashSet<>(Arrays.asList(
+        "mode","operationmode","addressmodev6","protocol","connectiontype","wantype","authmode","authenticationmode","security","encryption","opmode","ieeestd","frequency","frequencyband","band","cypher","cipher","crypto","extension","radioid","channel","configuredchannel","channelwidth","bandwidth","type","backhaul"));
+    private static final Set<String> ENUM_VALUES=new HashSet<>(Arrays.asList(
+        "pppoe","dhcp","static","bridge","bridged","routed","ipoe","auto","automatic","dynamic","manual","ipv4","ipv6","ipv4v6","dual","dualstack","router","ap","accesspoint","access_point","repeater","mesh","inmesh","easymesh","off","on","enabled","disabled","none","open","wpa","wpa2","wpa3","wpa2-psk","wpa3-sae","wpa2/wpa3","wpa2-wpa3","wpa-psk","wpa/wpa2","wpa2personal","wpa3personal","aes","tkip","ccmp","tkip+aes","sae","psk","radio0","radio1","2.4g","2.4ghz","2g","5g","5ghz","802.11b","802.11g","802.11n","802.11a","802.11ac","802.11ax","b","g","n","a","ac","ax","b/g/n","a/n/ac/ax","mixed","upper","lower","above","below","ethernet","wireless"));
+    private static boolean statusKey(String k){return BOOL_KEYS.contains(k)||k.equals("status")||k.equals("result");}
+    private static boolean safePathForHint(String path) {
+        // No metadata values whatsoever from authentication, credentials, or unrecognized endpoints.
+        return path.matches("(?i)^/(?:api/v1/)?(?:device(?:/0)?|system(?:/0)?|status|wan|pppoe|wireless|radio(?:/radio[01])?|remote_web_access|lan|interface|easymesh|band_steering|action/update)/?$");
+    }
+    private static Object safeScalar(String key,Object raw){
+        if(raw==null||raw==JSONObject.NULL)return null;
+        String k=normalized(key);
+        if(raw instanceof Boolean)return statusKey(k)?raw:null;
+        if(raw instanceof Number){
+            double d=((Number)raw).doubleValue(); if(!Double.isFinite(d))return null;
+            if(k.equals("frequency")||k.equals("radioid"))return (d==0||d==1)?(int)d:null;
+            if(d!=Math.floor(d))return null;
+            if((k.equals("channel")||k.equals("configuredchannel"))&&(d>=0&&d<=196))return (int)d;
+            if((k.equals("channelwidth")||k.equals("bandwidth"))&&(d==20||d==40||d==80||d==160))return (int)d;
+            if(k.equals("port")&&(d==80||d==443||d==8080||d==8443))return (int)d;
+            if(k.equals("mtu")&&(d==1280||d==1480||d==1492||d==1500))return (int)d;
+            if(k.equals("actionid")&&d>=0&&d<=255)return (int)d;
+            if(Arrays.asList("mode","operationmode","opmode","protocol","crypto","cipher","cypher").contains(k)&&d>=0&&d<=32)return (int)d;
+            if((statusKey(k)||ENUM_KEYS.contains(k))&&(d==0||d==1))return (int)d;
+            if((k.equals("code")||k.equals("resultcode")||k.equals("errorcode")||k.equals("status"))&&(d==0||d==1||d==2||d==200||d==400||d==401||d==403||d==500))return (int)d;
+            return null;
+        }
+        if(raw instanceof String){
+            String value=((String)raw).toLowerCase(Locale.ROOT);
+            if(ENUM_KEYS.contains(k)&&ENUM_VALUES.contains(value))return value;
+            // Numeric option strings, but only after validation against the exact numeric field.
+            if(value.length()<=5&&value.matches("[0-9]+(?:\\.[0-9]+)?")){
+                try {Object safe=safeScalar(key,Double.valueOf(value));return safe==null?null:value;}catch(NumberFormatException ignored){}
+            }
+            if(statusKey(k)&&("true".equals(value)||"false".equals(value)))return value;
+        }
+        return null;
+    }
+    private static String controlKey(JSONObject raw){
+        for(String field:new String[]{"id","name"}){
+            String safe=atom(str(raw,field));String key=normalized(safe);
+            if(!safe.isEmpty()&&!safe.equals("~")&&(statusKey(key)||ENUM_KEYS.contains(key)||key.equals("configuredchannel")||key.equals("mtu")||key.equals("port")))return safe;
+        }
+        return "";
+    }
+    private static String assetPath(String value){
+        if(value.matches("^/(?:static/js|js|assets)/~\\.js$"))return value;
+        if(value.matches("^/(?:www/)?static/js/(?:main|runtime-main)\\.[a-fA-F0-9]{8,32}\\.js$")||
+            value.matches("^/(?:www/)?static/js/[0-9]{1,6}\\.[a-fA-F0-9]{8,32}\\.chunk\\.js$"))return value;
+        return "";
+    }
+    private static JSONObject schema(JSONObject raw,String apiPath) throws Exception{
         JSONObject x=new JSONObject();
         if(raw==null)raw=new JSONObject();
         x.put("kind",choice(str(raw,"kind"),"unsupported","none","json","form","unsupported"));
         JSONArray result=new JSONArray(), input=raw.optJSONArray("fields");
-        if(input!=null)for(int n=0;n<Math.min(input.length(),80);n++){
+        if(input!=null)for(int n=0;n<Math.min(input.length(),160);n++){
             JSONObject f=input.optJSONObject(n);if(f==null)continue;
             JSONArray a=f.optJSONArray("path");if(a==null)continue;
             JSONArray p=new JSONArray();
-            for(int i=0;i<Math.min(a.length(),5);i++){Object val=a.opt(i);p.put(val instanceof String?atom((String)val):"~");}
+            for(int i=0;i<Math.min(a.length(),8);i++){Object val=a.opt(i);p.put(val instanceof String?atom((String)val):"~");}
             JSONObject row=new JSONObject();row.put("path",p);
             row.put("type",choice(str(f,"type"),"unknown","object","array","string","number","boolean","null","file","unknown"));
+            if(safePathForHint(apiPath)&&p.length()>0){
+                Object hint=f.opt("hint");String t=row.optString("type");
+                boolean typeMatches=(hint instanceof Boolean&&"boolean".equals(t))||(hint instanceof Number&&"number".equals(t))||(hint instanceof String&&"string".equals(t));
+                if(typeMatches){
+                    String leaf=p.optString(p.length()-1);
+                    boolean action=apiPath.matches("^/(?:api/v1/)?action/update/?$");
+                    if(action=="actionid".equals(normalized(leaf))){
+                        Object safe=safeScalar(leaf,hint);if(safe!=null)row.put("hint",safe);
+                    }
+                }
+            }
             result.put(row);
         }
-        x.put("fields",result);x.put("truncated",flag(raw,"truncated")||(input!=null&&input.length()>80));
+        x.put("fields",result);x.put("truncated",flag(raw,"truncated")||(input!=null&&input.length()>160));
         return x;
     }
     private static JSONObject item(JSONObject raw) throws Exception{
@@ -121,6 +203,16 @@ final class RecordStore {
         out.put("method",choice(str(raw,"method"),"","GET","POST","PUT","PATCH","DELETE","HEAD","OPTIONS","get","post","put","patch","delete","head","options"));
         out.put("action",path(str(raw,"action")));
         for(String k:new String[]{"required","disabled","readOnly"})out.put(k,flag(raw,k));
+        String key=controlKey(raw),kind=out.optString("inputType"),role=out.optString("role");
+        if(!key.isEmpty()&&raw.opt("checked") instanceof Boolean&&("checkbox".equals(kind)||"radio".equals(kind)||"switch".equals(role)||"checkbox".equals(role)||"radio".equals(role)))
+            out.put("checked",raw.opt("checked"));
+        if(!key.isEmpty()&&("select".equals(tag)||"combobox".equals(role)||"listbox".equals(role))){
+            JSONArray options=raw.optJSONArray("options"),sanitized=new JSONArray();
+            if(options!=null){for(int i=0;i<Math.min(32,options.length());i++){
+                Object value=safeScalar(key,options.opt(i));if(value!=null)sanitized.put(value);
+            }}
+            if(sanitized.length()>0)out.put("options",sanitized);
+        }
         return out;
     }
     synchronized JSONObject accept(String json){
@@ -137,25 +229,28 @@ final class RecordStore {
                 case "ready":
                     out.put("path",path(str(in,"path")));out.put("route",path(str(in,"route")));out.put("mode",choice(str(in,"mode"),"late","document-start","late"));break;
                 case "navigation":
-                    out.put("path",path(str(in,"path")));out.put("route",path(str(in,"route")));out.put("source",choice(str(in,"source"),"","pushState","replaceState","popstate","hashchange"));break;
+                    out.put("path",path(str(in,"path")));out.put("route",path(str(in,"route")));out.put("source",choice(str(in,"source"),"","pushState","replaceState","popstate","hashchange","submit"));break;
                 case "request": case "response":
                     out.put("id",number(in,"id",1,1000000,0));
                     out.put("transport",choice(str(in,"transport"),"","fetch","xhr"));
                     out.put("method",choice(str(in,"method"),"","GET","HEAD","POST","PUT","PATCH","DELETE","OPTIONS"));
-                    out.put("path",path(str(in,"path")));out.put("schema",schema(in.optJSONObject("schema")));
+                    out.put("path",path(str(in,"path")));out.put("schema",schema(in.optJSONObject("schema"),out.optString("path")));
                     if("response".equals(type)){
                         out.put("status",number(in,"status",0,599,0));
                         out.put("outcome",choice(str(in,"outcome"),"","completed","error","aborted","opaque"));
                     }break;
                 case "snapshot":
                     out.put("path",path(str(in,"path")));out.put("route",path(str(in,"route")));JSONArray list=new JSONArray(), source=in.optJSONArray("items");
-                    if(source!=null)for(int i=0;i<Math.min(source.length(),120);i++){
+                    if(source!=null)for(int i=0;i<Math.min(source.length(),240);i++){
                         JSONObject value=source.optJSONObject(i);if(value==null)continue;JSONObject safe=item(value);if(safe!=null)list.put(safe);
                     }
-                    out.put("items",list);out.put("truncated",flag(in,"truncated")||(source!=null&&source.length()>120));break;
+                    out.put("items",list);out.put("truncated",flag(in,"truncated")||(source!=null&&source.length()>240));break;
                 case "firmware":
                     String fp=path(str(in,"path")); if(!fp.matches("(?i)^/(?:[^/]+/)*(?:device|system|status)(?:/.*)?$"))return null; out.put("path",fp);out.put("model","W6-1500".equals(str(in,"model"))?"W6-1500":"");
-                    String version=str(in,"version");out.put("version",version.matches("^[0-9]{1,3}\\.[0-9]{1,3}\\.[0-9]{1,3}$")?version:"");break;
+                    String version=str(in,"version");out.put("version",version.matches("^[0-9]{1,3}\\.[0-9]{1,3}\\.[0-9]{1,3}(?:\\.[0-9]{1,8})?$")?version:"");break;
+                case "asset":
+                    String asset=assetPath(str(in,"path")); if(asset.isEmpty()||!"script".equals(str(in,"kind")))return null;
+                    out.put("path",asset);out.put("kind","script");break;
                 case "limit":out.put("reason",choice(str(in,"reason"),"","event_limit","byte_limit"));break;
             }
             int amount=out.toString().getBytes(StandardCharsets.UTF_8).length;
@@ -166,3 +261,4 @@ final class RecordStore {
         }catch(Exception e){return null;}
     }
 }
+

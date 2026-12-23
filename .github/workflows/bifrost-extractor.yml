@@ -1,8 +1,8 @@
-name: Compilar Extrator Bifrost 1.0 (APK de análise)
+name: Compilar Extrator Bifrost 2.0 (APK de análise)
 on:
   workflow_dispatch:
   push:
-    branches: [intelbras-bifrost-extractor]
+    branches: [intelbras-bifrost-extractor-v2]
     paths: ['bifrost-extractor/**','.github/workflows/bifrost-extractor.yml']
 permissions:
   contents: read
@@ -40,12 +40,13 @@ jobs:
           "$BT/zipalign" -P 16 -f 4 bifrost-extractor/app/build/outputs/apk/release/app-release-unsigned.apk unsigned/bifrost-extractor-unsigned-aligned.apk
           "$BT/zipalign" -c -P 16 4 unsigned/bifrost-extractor-unsigned-aligned.apk
           "$BT/aapt" dump badging unsigned/bifrost-extractor-unsigned-aligned.apk > unsigned/manifesto.txt
-          grep -Fq "package: name='br.com.wificonfig.bifrost.extractor' versionCode='1' versionName='1.0'" unsigned/manifesto.txt
+          grep -Fq "package: name='br.com.wificonfig.bifrost.extractor.v2' versionCode='2' versionName='2.0'" unsigned/manifesto.txt
           if grep -q 'application-debuggable' unsigned/manifesto.txt; then exit 1; fi
           cp "$BT/lib/apksigner.jar" unsigned/
       - uses: actions/upload-artifact@v4
         with:
-          name: Bifrost-Extractor-1.0-UNSIGNED
+          name: Bifrost-Extractor-2.0-UNSIGNED
           path: unsigned/
           retention-days: 1
           if-no-files-found: error
+

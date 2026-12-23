@@ -1,15 +1,19 @@
-# Extrator Intelbras W6-1500 — 1.0
-APK de análise independente. Não substitui nem altera o Wi-Fi Config Oficial.
+# Extrator Intelbras W6-1500 — 2.0 (bancada)
 
-## Preparação e coleta
-- Utilize somente equipamento próprio ou autorizado, isolado na bancada, sem cabo Ethernet conectado à porta WAN/internet. Não use dados reais de clientes; para testar uma configuração/salvamento, use dados fictícios em um roteador de testes.
-- Conecte o telefone à rede Wi-Fi do W6-1500; mantenha a conexão mesmo sem internet. Abra o Extrator Intelbras e toque Conectar. Confira o gateway detectado (de fábrica, 10.0.0.1).
-- A primeira tela é coletada automaticamente quando o WebView oferece injeção no início do documento. Toque Mapear tela em cada tela relevante. Se o equipamento estiver configurado, entre manualmente com a senha administrativa autorizada. Se estiver de fábrica, registre a tela inicial e, somente em bancada, continue o assistente com dados fictícios.
-- Visite Internet/PPPoE, Wi-Fi 2,4 e 5 GHz, canal, acesso remoto, dashboard e informações/versão do firmware. Toque Mapear tela antes de cada mudança de página, inclusive em diálogos importantes. Somente para observar uma gravação no equipamento de teste isolado, aplique manualmente; o extrator nunca preenche, clica ou grava sozinho.
-- Wi-Fi (nome/senha) deve ficar por último, pois poderá desconectar o telefone. Exporte uma coleta antes de salvar o Wi-Fi. Se precisar continuar, reconecte à rede e volte ao extrator. O relatório continua em memória enquanto a atividade permanecer viva. O painel é desconectado quando o app sai de primeiro plano.
-- Toque Exportar, escolha um arquivo local e envie o JSON para análise. Se o firmware não estiver presente no relatório, informe a versão exibida no painel, sem senha, MAC, serial ou login.
+APK independente; não substitui o WiFi Config Oficial nem o extrator 1.0. Para analisar o equipamento atual com preset, **não restaure, não edite e não salve configurações**. A coleta começa assim que o painel é aberto. A aplicação não autentica nem envia comandos de configuração por conta própria.
 
-## Escopo técnico
-Captura passiva das chamadas fetch/XHR observadas no documento principal e de estrutura DOM (elementos, tipos, nomes/IDs reconhecidos, rotas sanitizadas). A captura não é um proxy de tráfego; recursos de navegador fora de fetch/XHR (como WebSockets, workers e navegações de formulário) podem não aparecer. A injeção tardia, caso necessária, pode perder as primeiras chamadas. O navegador pode ter comportamento de rede fora dos callbacks, inclusive redirecionamentos de subrecursos; por isso a bancada sem WAN é requisito. Requisições externas diretas, popups e downloads são bloqueados e o roteador é acessado pelo gateway privado identificado na rede Wi-Fi; não contornar autenticação ou certificados.
-O relatório não inclui corpos completos, valores de formulário, credenciais, headers, tokens, cookies, texto bruto nem SSIDs. A captura inspeciona representações em memória de JSON/form para produzir apenas chaves/tipos de uma lista fechada e sanitiza novamente em Java; firmware/modelo são aceitos somente por padrão estrito. Desconhecidos são redigidos. Nenhum envio automático; o usuário opta por salvar o arquivo.
-Limites por documento: 1000 eventos, 512 KiB; por sessão do app: 2000 eventos ou 1,2 MB de JSON compacto. Relatório indentado pode ser maior. Captura incompleta ou limite atingido: exportar antes de limpar. Testes físicos do W6-1500 ainda necessários.
+1. Desconecte o cabo WAN do roteador de bancada autorizado; conecte o telefone ao Wi-Fi dele e mantenha a conexão mesmo sem internet. Se necessário desligue os dados móveis.
+2. Abra Extrator Intelbras 2 > Conectar. Entre normalmente usando as credenciais administrativas autorizadas (não envie essas credenciais no chat).
+3. Abra Dashboard/Sistema (modelo/firmware), Rede > Internet/PPPoE, Wi-Fi (2.4 GHz e 5 GHz), Configurações de rádio (canal), Gerenciamento Remoto. Aguarde cada tela carregar. Mapear tela reforça a captura, inclusive diálogos, sem salvar.
+4. Exporte o JSON após a coleta. A coleta é sanitizada no dispositivo e não é transmitida automaticamente. Confira o arquivo antes de compartilhar e apague-o localmente quando não for mais necessário.
+5. Para descobrir o contrato exato de gravação, somente em um dispositivo de bancada autorizado e sem configurações de produção a preservar, faça uma operação manual deliberada por vez com dados fictícios: PPPoE, remoto autorizado, canal, Wi-Fi 5 GHz, Wi-Fi 2.4 GHz por último. Observe o sucesso e reabra os dados. Exporte antes de alterar a rede, e novamente após reconectar se necessário. Nunca aplique estas alterações a um preset sem autorização. Queda de rede sem confirmação não prova gravação.
+
+## Melhorias 2.0
+- Captura no início do documento, Fetch/XHR, JSON/form, inclusive Request JSON clonado, correlacionando método, caminho, ID, status e esquema de resposta. Observa também navegação SPA e submissões de formulário, sem criar requisições de configuração.
+- Dicionário Bifrost derivado da API pública; caminhos /api/v1/device/0 e /api/v1/system/0 preservados, versão de firmware com build opcional. Indicadores técnicos limitados (canal, modo, segurança, estado, actionID), opções permitidas e checkboxes conhecidos. Nenhum conteúdo de credencial, cookie, token, SSID, MAC/SN, IP WAN, texto livre ou corpo bruto coletado para exportação.
+- Instantâneos de DOM automáticos após mudanças e navegação, além do botão manual; lista dos nomes de bundles estáticos reconhecidos (não inclui seu conteúdo).
+- Limites ampliados e relatório com sanitização nativa independente. A análise deve considerar `truncated`, `limit`, injeção tardia e respostas sem corpo. O coletor não é proxy; não captura integralmente WebSockets, workers, iframes, arquivos de script, dados binários ou criptografia. Os campos desconhecidos podem ser mascarados para proteger informações privadas. Não há promessa de compatibilidade definitiva até a validação física.
+
+API oficial da linha WiForce/WiFiber: https://guiasmanuais.intelbras.com.br/bifrost/api_spec_bifrost/dist/
+Manual: https://manual-bifrost.intelbras.com.br/bifrost_2.html
+Changelog: https://manual-bifrost.intelbras.com.br/ChangeLogW6-1500.html

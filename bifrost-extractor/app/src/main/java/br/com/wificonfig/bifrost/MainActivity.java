@@ -12,6 +12,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.AtomicFile;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.SslErrorHandler;
@@ -36,6 +37,9 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.Inet4Address;
@@ -54,6 +58,9 @@ public final class MainActivity extends Activity implements ExtractorUi.Actions 
     private ConnectivityManager connectivity;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final RecordStore records = new RecordStore();
+    private AtomicFile checkpoint;
+    private boolean checkpointFailed=false;
+    private static final int MAX_CHECKPOINT_BYTES=5_200_000;
     private volatile Network selected;
     private volatile String host = "";
     private volatile boolean browsing = false;
@@ -81,6 +88,9 @@ public final class MainActivity extends Activity implements ExtractorUi.Actions 
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         connectivity=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
+        // Application-private, excluded from device backup. Only rebuilt sanitized records.
+        checkpoint=new AtomicFile(new File(getNoBackupFilesDir(),"bifrost-structural-checkpoint.json"));
+        restoreCheckpoint();
         web = new WebView(this);
         web.setSaveEnabled(false);
         web.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
@@ -140,8 +150,37 @@ public final class MainActivity extends Activity implements ExtractorUi.Actions 
         }catch(RuntimeException ignored){}
         ui=new ExtractorUi(this,web,this);
         showAvailable();updateCapture();
+        if(records.size()>0)notice("Coleta anterior restaurada. Conecte para continuar ou exporte.");
+        else if(checkpointFailed)notice("Não foi possível restaurar a coleta anterior.");
         main.post(poll);
         if(collector.isEmpty()){ui.setPanelStatus("Coletor ausente. Instalação inválida.",false);updateActions();}
+    }
+    private void restoreCheckpoint(){
+        if(checkpoint==null)return;
+        try(InputStream in=checkpoint.openRead();ByteArrayOutputStream out=new ByteArrayOutputStream()){
+            byte[] block=new byte[8192];int n;
+            while((n=in.read(block))!=-1){if(out.size()+n>MAX_CHECKPOINT_BYTES)throw new IllegalStateException();out.write(block,0,n);}
+            JSONObject saved=new JSONObject(new String(out.toByteArray(),StandardCharsets.UTF_8));
+            records.restore(saved.optJSONArray("events"));
+        }catch(java.io.FileNotFoundException noCheckpoint){
+            // Expected at first launch.
+        }catch(Exception damaged){
+            // Do not print contents or paths. Never load raw saved values.
+            checkpoint.delete();records.clear();checkpointFailed=true;
+        }
+    }
+    private void saveCheckpoint(){
+        if(checkpoint==null)return;
+        if(records.size()==0){checkpoint.delete();return;}
+        FileOutputStream file=null;
+        try {
+            byte[] data=new JSONObject().put("events",records.snapshot()).toString().getBytes(StandardCharsets.UTF_8);
+            if(data.length>MAX_CHECKPOINT_BYTES)throw new IllegalStateException();
+            file=checkpoint.startWrite();file.write(data);checkpoint.finishWrite(file);checkpointFailed=false;
+        }catch(Exception error){
+            if(file!=null)checkpoint.failWrite(file);
+            checkpointFailed=true;notice("Não foi possível manter a coleta local. Exporte antes de sair.");
+        }
     }
     private void notice(String s){main.post(()->{if(!isFinishing()&&!destroyed)Toast.makeText(this,s,Toast.LENGTH_LONG).show();});}
     private static WebResourceResponse blocked(){return new WebResourceResponse("text/plain","UTF-8",403,"Forbidden",java.util.Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));}
@@ -196,7 +235,7 @@ public final class MainActivity extends Activity implements ExtractorUi.Actions 
         ui.setActionsEnabled(!collector.isEmpty(),browsing&&ready&&!documentLimited&&!records.isFull(),records.size()>0,records.size()>0);
     }
     private void updateCapture(){
-        ui.setCaptureStatus((records.isFull()||documentLimited)?"Limite alcançado; exporte antes de limpar ou reconecte.":!browsing?"Captura aguardando conexão":ready?(earlyAvailable?"Captura passiva ativa":"Captura tardia — início pode faltar"):"Aguardando confirmação do coletor",records.size());
+        ui.setCaptureStatus((records.isFull()||documentLimited)?"Limite alcançado; exporte antes de limpar ou reconecte.":!browsing?(records.size()>0?"Coleta guardada no aparelho":"Captura aguardando conexão"):ready?(earlyAvailable?"Captura passiva ativa":"Captura tardia — início pode faltar"):"Aguardando confirmação do coletor",records.size());
         updateActions();
     }
     private String script(String mode){
@@ -280,9 +319,9 @@ public final class MainActivity extends Activity implements ExtractorUi.Actions 
         if(records.size()==0){notice("Ainda não há dados coletados.");return;}
         try{
             JSONObject doc=new JSONObject();
-            doc.put("extractor","Bifrost Extractor 1.0");
+            doc.put("extractor","Bifrost Extractor 2.0");
             doc.put("expectedModel","W6-1500");
-            doc.put("capture","Metadados passivos; não inclui valores de formulários, senhas, tokens, cookies ou conteúdo bruto.");
+            doc.put("capture","Metadados passivos, opções técnicas e indicadores de configuração limitados; não inclui credenciais, texto livre, cookies, tokens ou conteúdo bruto.");
             doc.put("limitReached",records.isFull());
             doc.put("eventCount",records.size());
             doc.put("events",records.snapshot());
@@ -294,7 +333,8 @@ public final class MainActivity extends Activity implements ExtractorUi.Actions 
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
         if(request!=EXPORT)return;
-        final String report=exportData;exportData=null;
+        String pending=exportData;exportData=null;
+        final String report=pending;
         if(result!=RESULT_OK||data==null||data.getData()==null||report==null)return;
         Uri destination=data.getData();
         new Thread(()->{
@@ -306,13 +346,13 @@ public final class MainActivity extends Activity implements ExtractorUi.Actions 
     }
     @Override public void onClear(){
         new AlertDialog.Builder(this).setTitle("Limpar coleta?")
-            .setMessage("Apaga os metadados armazenados nesta sessão. Para reiniciar os limites de captura do painel, reconecte. Não altera o roteador.")
-            .setNegativeButton("Cancelar",null).setPositiveButton("Limpar",(d,w)->{records.clear();updateCapture();}).show();
+            .setMessage("Apaga os metadados da sessão e a coleta local guardada. Para reiniciar os limites de captura do painel, reconecte. Não altera o roteador.")
+            .setNegativeButton("Cancelar",null).setPositiveButton("Limpar",(d,w)->{records.clear();if(checkpoint!=null)checkpoint.delete();updateCapture();}).show();
     }
     @Override public void onBack(){
         if(browsing&&ready&&routeStillValid()&&web.canGoBack()){web.goBack();return;}
         if(records.size()>0){new AlertDialog.Builder(this).setTitle("Sair do extrator?")
-            .setMessage("Os dados não exportados serão perdidos. Exporte o relatório antes de sair.")
+            .setMessage("A coleta sanitizada será mantida neste aparelho até você limpar. Exporte o relatório quando terminar.")
             .setNegativeButton("Continuar",null).setPositiveButton("Sair",(d,w)->finish()).show();}
         else finish();
     }
@@ -320,6 +360,9 @@ public final class MainActivity extends Activity implements ExtractorUi.Actions 
     @Override protected void onStop(){
         if(browsing)disconnect("Painel pausado ao sair da tela. Exporte a coleta ou reconecte.");
         else ++connectEpoch;
+        // Save the bounded compact report while the activity is still alive, including when
+        // opening Android Wi-Fi settings or the document chooser. Never persist session cookies.
+        saveCheckpoint();
         super.onStop();
     }
     @Override protected void onDestroy(){
@@ -328,3 +371,4 @@ public final class MainActivity extends Activity implements ExtractorUi.Actions 
         records.clear();super.onDestroy();
     }
 }
+
